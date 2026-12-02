@@ -1,29 +1,29 @@
 # Naqash STATE
 
-Updated: 2026-12-02 06:50 UTC | Commit: 3c5222b plus uncommitted M1 work (verify: after push run git log -1 --oneline) | Source: /state refresh in Paper Mache Game Project chat (M1 build)
+Updated: 2026-12-02 06:55 UTC | Commit: ca647b0 (M1) | Source: /state refresh in Paper Mache Game Project chat (M1 close)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md.
 Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monetisation, selling real items, AI image generation in game.
 
 ## Current status
-M1 is built and verified in the M1 chat, but NOT committed, NOT pushed, NOT deployed.
-- Why: in the M1 chat the session's permission check denied (a) attaching Wamikmk/naqash with push access and (b) running the Netlify deploy command. The agent did not work around either.
-- The full M1 change is saved as a patch file `m1.patch`, sent to the human in the M1 chat (download it). It applies cleanly on commit 3c5222b with `git apply m1.patch`; checked on a fresh clone: 64 tests pass, identical build output. 18 code files plus SPEC.md and STATE.md.
-- Verified in the M1 chat on the uncommitted tree:
+M1 is done (one check left on a real phone, see below).
+- Code: https://github.com/Wamikmk/naqash, branch main, commit ca647b0 "M1: paint engine core". GitHub Actions CI passed (run 46827697101).
+- Deployed to production: https://naqash-game.netlify.app, Netlify deploy 6b0fbfc0e80862a8646bbba9, state ready, published 2026-12-02 06:50 UTC, built by Netlify from the repo source (3 files changed: index.html, JS, CSS).
+- Live page not opened from chat: the cloud workspace cannot reach netlify.app (proxy blocks it). The same commit was verified locally before deploy.
+- Verified on commit ca647b0 contents (local, in the M1 chat):
   - `npm test`: 64 tests pass (17 from M0 plus 47 new: symmetry group maths, canvas transform equals point maths, graph ops purity, 50-step history, brush smoothing, taper, simplify, render via a fake canvas, save v1 to v2 migration).
   - `npm run build`: passes; JS 16.0 KB gzipped (budget 250 KB).
-  - Browser smoke test (headless Chrome, scripts not in repo): 20 checks pass, no page errors. Covers 6-fold + mirror copies painted, undo and redo, Ctrl+Z on a base coat change, draft restored after reload, finish to shelf with a rendered thumbnail, box lid 2-fold + mirror, box lid offers no 4-fold, two-tap discard.
+  - Browser smoke test (headless Chrome against vite preview, scripts not in repo): 20 checks pass, no page errors. Covers 6-fold + mirror copies painted, undo and redo, Ctrl+Z on a base coat change, draft restored after reload, finish to shelf with a rendered thumbnail, box lid 2-fold + mirror, box lid offers no 4-fold, two-tap discard.
   - Performance proxy: phone viewport with touch input, Chrome CPU slowed 4x, worst case 12-fold + mirror (24 copies), broad brush, a 600-sample spiral stroke. Live draw cost per frame p95 1.1 ms; frame interval p95 16.8 ms; 2 of 1278 frames over 25 ms (worst 33 ms). Undo full redraw with 30 strokes x 24 copies: p95 25 ms (one-off, on a tap).
-  - 60 fps on a REAL phone: UNKNOWN (verify: open the preview on a mid-range Android, paint with 12-fold + mirror, watch for stutter).
-- M0 facts still hold: repo https://github.com/Wamikmk/naqash (main, 3c5222b, CI passed), live site https://naqash-game.netlify.app (Netlify project naqash-game, site id 81a7482e-d14b-4241-bb4d-7b8fefcb3ab4), public. The live site still runs M0.
-- Netlify repo link (auto deploy on push): UNKNOWN (verify: after the M1 push, check the Netlify Deploys list for a new build).
+  - 60 fps on a REAL phone: UNKNOWN (verify: open https://naqash-game.netlify.app on a mid-range Android, paint with 12-fold + mirror and the broad brush, watch for stutter).
+- Netlify repo link: NOT active. The push of ca647b0 did not start a Netlify build; production was deployed by the manual upload command. Every module must deploy manually until the repo is linked.
 
 Module tracker (update on every module close):
 | ID | Module | Status |
 |---|---|---|
 | M0 | Foundation and deploy | done 2026-12-02 |
-| M1 | Paint engine core | built and verified 2026-12-02; awaiting commit, push, deploy |
+| M1 | Paint engine core | done 2026-12-02 (real phone 60 fps check pending) |
 | M2 | Motif library and tools | not started |
 | M3 | Finish and reveal + playtest gate | not started |
 | M4 | Sakhtsazi | not started |
@@ -35,10 +35,9 @@ Module tracker (update on every module close):
 | M10 | Launch | not started |
 
 ## Next step
-1. Human: in the M1 chat (if still open), approve push access for Wamikmk/naqash and the Netlify deploy when asked; the chat then commits "M1: paint engine core", pushes, deploys and checks the live URL.
-2. If the M1 chat is gone: open a fresh chat in this Project, attach m1.patch, and send "Read STATE.md and SPEC.md, apply the attached m1.patch, verify, commit, push and deploy M1." That chat clones the repo, applies the patch, runs `npm ci && npm test && npm run build`, then asks to commit and push.
-3. After the push: confirm CI passes and Netlify deploys; test on a real phone (60 fps check above); mark M1 done.
-4. Then M2 in a fresh chat: "Read STATE.md and SPEC.md, build module M2."
+1. Human: open https://naqash-game.netlify.app on a mid-range Android phone and paint with 12-fold + mirror. Note any stutter in STATE.md (Gotchas) or a fresh chat.
+2. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main) so pushes deploy by themselves.
+3. Open a fresh chat in this Project and send: "Read STATE.md and SPEC.md, build module M2." That chat attaches Wamikmk/naqash with push access (approve it when asked), builds M2 per SPEC.md section 5, and asks before commit, push and deploy.
 
 ## Decisions
 - 2026-12-02 Core concept is a cozy creative toy plus gentle commissions plus a discovery codex plus Silk Road progression. Reason: a pure sandbox lacks goals for adults, time pressure kills detail work, a quiz teaches facts not feel. SETTLED.
@@ -71,13 +70,16 @@ Module tracker (update on every module close):
 - 2026-12-02 Netlify MCP deploy-site returns an npx @netlify/mcp command; running it in the repo folder uploads the source and builds on Netlify, no CLI login needed.
 - 2026-12-02 In the M1 chat, the session's auto permission check denied add_repo with push access and denied running npx @netlify/mcp. A public repo still clones read-only through the git proxy. Instead: the human approves these actions in the chat, or the work is carried as a patch file the human keeps.
 - 2026-12-02 ResizeObserver can fire while the Paint scene is being removed (width 0), which threw a negative arc radius. Fixed: resize skips when the host is detached or under 8 px wide; arc radii are clamped.
+- 2026-12-02 (M1 close) A git push to main did not trigger a Netlify build: the repo is not linked. Instead: run the deploy-site command after each push, or link the repo in the Netlify dashboard.
+- 2026-12-02 (M1 close) The cloud workspace proxy blocks netlify.app and Netlify's screenshot host, and WebFetch also failed on the site. Instead: verify the deploy through the Netlify API (state ready, files changed) and have the human open the live URL.
+- 2026-12-02 (M1 close) The auto permission check allowed add_repo with push access and the Netlify deploy once the human approved them in plain words in chat.
 - 2026-12-02 Pixel probes in smoke tests miss 1 px lines (fast synthetic moves give thin strokes by design). Instead: probe a small neighbourhood.
 
 ## Open questions
 - Final game title: Naqash or Gul-Andar-Gul or other.
 - Who reviews motif authenticity (a Kashmiri artisan or viewer) and when (suggested end of M2).
 - Who are the M3 playtesters (one kid about 10, one adult).
-- Should the deploy for each module go to a Netlify draft (preview URL) first, with production only after the human checks it? Needs a way to run a draft deploy from chat.
+- Should the deploy for each module go to a Netlify draft (preview URL) first, with production only after the human checks it? Needs a way to run a draft deploy from chat (the deploy-site command always published to production in M0 and M1).
 
 ## Constraints
 - Static hosting only (Netlify free tier); no backend, no tracking, no accounts in v1.
