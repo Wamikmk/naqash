@@ -1,13 +1,13 @@
 # Naqash STATE
 
-Updated: 2026-12-02 UTC | Commit: e98be3a (M3), STATE log after | Source: /state refresh in Paper Mache Game Project chat (M3 close)
+Updated: 2026-12-02 UTC | Commit: e98be3a (M3), STATE logs after | Source: /state refresh in Paper Mache Game Project chat (M3 close)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
 Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monetisation, selling real items, AI image generation in game.
 
 ## Current status
-M3 is built and verified locally. The playtest gate is OPEN: no later module until it is logged.
+M3 is built and verified locally. The playtest gate is OPEN and DEFERRED (no testers yet): M4 goes ahead; M5 and later wait for the playtest notes.
 - Code: https://github.com/Wamikmk/naqash, branch main, commit e98be3a "M3: finish and reveal". GitHub Actions CI not checked from chat (gh token invalid).
 - Deployed to production: https://naqash-game.netlify.app, Netlify deploy 6b0fd57b989817f11c6e144b, state ready, published 2026-12-02 08:23 UTC, built by Netlify from the repo source (4 files changed). Live page not opened from chat (proxy blocks netlify.app).
 - Human checks from M1 and M2 reported done by the human at the start of the M3 chat ("Chks done"): real phone painting and motif drag, gallery review. No problems were reported. Details not recorded; add any stutter or motif notes to Gotchas if seen.
@@ -34,8 +34,8 @@ Module tracker (update on every module close):
 | M0 | Foundation and deploy | done 2026-12-02 |
 | M1 | Paint engine core | done 2026-12-02 (phone check reported done) |
 | M2 | Motif library and tools | done 2026-12-02 (phone and gallery checks reported done) |
-| M3 | Finish and reveal + playtest gate | built 2026-12-02, phone check done; playtest gate open |
-| M4 | Sakhtsazi | not started |
+| M3 | Finish and reveal + playtest gate | built 2026-12-02, phone check done; playtest deferred, gates M5+ |
+| M4 | Sakhtsazi | next |
 | M5 | Orders and Ustad's Eye | not started |
 | M6 | Progression | not started |
 | M7 | Modes, onboarding, learning | not started |
@@ -44,8 +44,8 @@ Module tracker (update on every module close):
 | M10 | Launch | not started |
 
 ## Next step
-1. Human: run the PLAYTEST GATE (SPEC section 5, M3). One kid about 10 and one adult, 10 minutes each, on a phone or tablet, no help unless stuck. Note for each: did they finish a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored, favourite moment, did they ask to make another, did they show it to anyone. Paste the notes into a fresh chat in this Project with "Log the M3 playtest in STATE.md".
-2. After the notes are logged, decide the next module from them: M4 (Sakhtsazi) or M5 (Orders and Ustad's Eye), or a fix pass if painting or finishing feels bad. No game system and no story code before the playtest notes are in STATE.md.
+1. Open a fresh chat in this Project and send: "Read STATE.md and SPEC.md, build module M4." That chat attaches Wamikmk/naqash with push access (approve it when asked) and builds M4 per SPEC.md section 5: tear, soak, pound, press, dry, saw, smooth in 90 seconds or less; mould picker; skip after the first completion; mouldGrade feeds the paint scene. Aunty Haleema's lines are STORY.md material for M5 and M7; M4 uses neutral text only. Asks before commit, push and deploy.
+2. Human, when testers are available: run the PLAYTEST GATE (SPEC section 5, M3) on the M3 or M4 build. One kid about 10 and one adult, 10 minutes each, on a phone or tablet, no help unless stuck. Note for each: did they finish a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored, favourite moment, did they ask to make another, did they show it to anyone. Paste the notes into a fresh chat with "Log the M3 playtest in STATE.md". M5 and later do not start before this.
 3. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
 
 ## Decisions
@@ -84,6 +84,7 @@ Module tracker (update on every module close):
 - 2026-12-02 (M3) Bauble and vase band become paintable surfaces now (the 3D reveal needs them). Bauble: a disc wrapped on both faces of a ball with an equidistant mapping. Vase band: one 2.4 wide panel repeated 3 times round a lathe vase. Until M6 the picker shows plate, box lid, bauble and vase band whatever profile.unlocked.objects says (same as the motif tray). Kalamdan stays for Hamadan. SETTLED.
 - 2026-12-02 (M3) 3D look: Neutral tone mapping, RoomEnvironment reflections, MeshPhysical clear coat = varnish, clear coat roughness falls with polish. Gold and silver paint read as metal through a metalness map made from pixels close to those pigments. Visual only; no game rule reads pixels. SETTLED.
 - 2026-12-02 (M3) PNG export renders from the scene graph at 1200 px object height on paper, independent of screen size. SETTLED.
+- 2026-12-02 (after M3) Playtest gate deferred: no testers available now. M4 (Sakhtsazi) is built next because it belongs to the toy (SPEC: M4 can run any time after M3) and the playtest can cover it too. M5 and later (orders, progression, story code) still wait for the playtest notes. Reason: game systems are the parts a playtest is most likely to change; the toy is not. Decided by the human. SETTLED.
 
 ## Gotchas
 [Append-only, dated.]
