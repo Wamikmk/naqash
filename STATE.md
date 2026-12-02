@@ -1,6 +1,6 @@
 # Naqash STATE
 
-Updated: 2026-12-02 08:25 UTC | Commit: e98be3a (M3) | Source: /state refresh in Paper Mache Game Project chat (M3 close)
+Updated: 2026-12-02 UTC | Commit: e98be3a (M3), STATE log after | Source: /state refresh in Paper Mache Game Project chat (M3 close)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
@@ -25,7 +25,7 @@ M3 is built and verified locally. The playtest gate is OPEN: no later module unt
   - `npm run build`: passes. Initial JS 36.1 KB gzipped (budget 250 KB); Three.js chunk 138 KB gzipped, loaded only for the reveal.
   - Browser smoke test (headless Chrome with SwiftShader WebGL, phone viewport 390x844 dpr 2, vite preview, script not in repo): 39 checks pass, 2 runs in a row, no page errors. All four objects: paint, gild (saved), varnish (full, and partial at 53 percent on the box), polish to auto finish, turntable ready (0.4 to 1.2 s), finish values saved, shelf and coins updated, draft cleared, PNG download valid. Also: back to painting keeps the draft, shelf shows 4, shelf piece opens on the turntable and turns by drag, reload keeps everything.
   - Screenshots reviewed by eye: gold pass, half-spread varnish, polish with stone and sparkles, all four 3D reveals, all four exported pictures. Fixed after review: box was cut off (camera moved back); bauble rim smeared into stripes (equidistant mapping).
-  - NOT verified: turntable frame rate and the varnish and polish feel on a real phone.
+  - Real phone check of the live M3 site reported done by the human on 2026-12-02 ("Everything looks good, I tried it"): finish steps, turntable and Save picture. No problems reported; no device or frame numbers recorded.
 - Netlify repo link: NOT active unless the human linked it. Deploy with the deploy-site command.
 
 Module tracker (update on every module close):
@@ -34,7 +34,7 @@ Module tracker (update on every module close):
 | M0 | Foundation and deploy | done 2026-12-02 |
 | M1 | Paint engine core | done 2026-12-02 (phone check reported done) |
 | M2 | Motif library and tools | done 2026-12-02 (phone and gallery checks reported done) |
-| M3 | Finish and reveal + playtest gate | built 2026-12-02; playtest gate open |
+| M3 | Finish and reveal + playtest gate | built 2026-12-02, phone check done; playtest gate open |
 | M4 | Sakhtsazi | not started |
 | M5 | Orders and Ustad's Eye | not started |
 | M6 | Progression | not started |
@@ -44,10 +44,9 @@ Module tracker (update on every module close):
 | M10 | Launch | not started |
 
 ## Next step
-1. Human: on a phone open the live site. Paint a plate, tap Finish piece, run Gold, Varnish, Polish, Reveal. Check: does spreading and rubbing feel good, does the turntable turn smoothly, does Save picture land in the photos or downloads. Try the bauble and the vase band once. Note problems in Gotchas or a fresh chat.
-2. Human: run the PLAYTEST GATE (SPEC section 5, M3). One kid about 10 and one adult, 10 minutes each, on a phone or tablet, no help unless stuck. Note for each: did they finish a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored, favourite moment, did they ask to make another, did they show it to anyone. Paste the notes into a fresh chat in this Project with "Log the M3 playtest in STATE.md".
-3. After the notes are logged, decide the next module from them: M4 (Sakhtsazi) or M5 (Orders and Ustad's Eye), or a fix pass if painting or finishing feels bad. No game system and no story code before the playtest notes are in STATE.md.
-4. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
+1. Human: run the PLAYTEST GATE (SPEC section 5, M3). One kid about 10 and one adult, 10 minutes each, on a phone or tablet, no help unless stuck. Note for each: did they finish a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored, favourite moment, did they ask to make another, did they show it to anyone. Paste the notes into a fresh chat in this Project with "Log the M3 playtest in STATE.md".
+2. After the notes are logged, decide the next module from them: M4 (Sakhtsazi) or M5 (Orders and Ustad's Eye), or a fix pass if painting or finishing feels bad. No game system and no story code before the playtest notes are in STATE.md.
+3. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
 
 ## Decisions
 - 2026-12-02 Core concept is a cozy creative toy plus gentle commissions plus a discovery codex plus Silk Road progression. Reason: a pure sandbox lacks goals for adults, time pressure kills detail work, a quiz teaches facts not feel. SETTLED.
@@ -105,7 +104,6 @@ Module tracker (update on every module close):
 - 2026-12-02 (M2) Timing canvas calls with performance.now() misses most of the cost: Chrome rasterises 2D canvas work later. Benchmarks must force a flush (getImageData of one pixel) or measure frame intervals.
 - 2026-12-02 (M2) Vitest writes new snapshot files on a local run; CI fails on a missing snapshot. Run `npx vitest run -u` only after checking a motif change in the gallery, and commit the updated .snap file.
 - 2026-12-02 (M2) Headless Chrome rasterises in software, so CPU-throttled frame numbers for heavy fills are far worse than a GPU phone. Treat them as a lower bound; only a real phone settles the 60 fps budget.
-
 - 2026-12-02 (M3) Headless Chrome needs --use-angle=swiftshader --enable-unsafe-swiftshader for the Three.js turntable to render in smoke tests.
 - 2026-12-02 (M3) Smoke tests that place two motifs in a row must tap twice for the second: the first tap on empty space only deselects (M2 rule).
 - 2026-12-02 (M3) A DataTexture does not follow a CanvasTexture's flipY; the metalness map rows are written bottom up by hand to line up with the painted texture.
