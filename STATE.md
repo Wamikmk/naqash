@@ -1,15 +1,15 @@
 # Naqash STATE
 
-Updated: 2026-12-02 UTC | Commit: M4 not yet committed (built on 23c7527) | Source: M4 build chat in Paper Mache Game Project
+Updated: 2026-12-02 UTC | Commit: 31a9cbc (M4), STATE logs after | Source: M4 build chat in Paper Mache Game Project (M4 close)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
 Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monetisation, selling real items, AI image generation in game.
 
 ## Current status
-M4 (Sakhtsazi) is built and verified locally, NOT yet committed, pushed or deployed (waiting for the human's go-ahead). M3 is live. The playtest gate is OPEN and DEFERRED (no testers yet); M5 and later wait for the playtest notes.
-- Code: https://github.com/Wamikmk/naqash, branch main. Last pushed commit 23c7527 (STATE: defer playtest). M4 is a working-tree change on top of it.
-- Production: https://naqash-game.netlify.app still serves M3 (deploy 6b0fd57b989817f11c6e144b, 2026-12-02 08:23 UTC).
+M4 (Sakhtsazi) is built, verified locally, pushed and deployed to production. Real phone check pending. The playtest gate is OPEN and DEFERRED (no testers yet); M5 and later wait for the playtest notes.
+- Code: https://github.com/Wamikmk/naqash, branch main, commit 31a9cbc "M4: Sakhtsazi". GitHub Actions CI not checked from chat (gh token invalid).
+- Deployed to production: https://naqash-game.netlify.app, Netlify deploy 6b0fdbc92a8662ab16810729, state ready, published 2026-12-02 08:50 UTC, built by Netlify from the repo source (4 files changed). Live page not opened from chat (proxy blocks netlify.app).
 - What M4 added:
   - New flow for a new piece: Choose a mould (plate, box lid, bauble, vase band) > Make the body (Sakhtsazi) or, after the first body, "Use a ready body" (skip) > The body is ready (grade card) > Base coat > editor.
   - Sakhtsazi, 7 steps on one canvas stage (aspect 1.25, warm bench): Tear (swipe across 3 sheets of old paper; a swipe tears every scrap it crosses; ends when all scraps are small), Soak (stir circles in the tub; three suns count three days), Pound (tap 8 lumps in a stone mortar, 2 hits each; pestle comes down), Press (spread pulp over the wooden mould of the chosen object; coverage grid; auto at 92 percent), Dry (tap; 2.4 s in a sun patch with steam, pulp turns from wet grey to cream), Saw (drag along the dashed seam; halves part and rejoin), Smooth (rub chalk over bumps; auto at 90 percent).
@@ -33,7 +33,7 @@ Module tracker (update on every module close):
 | M1 | Paint engine core | done 2026-12-02 (phone check reported done) |
 | M2 | Motif library and tools | done 2026-12-02 (phone and gallery checks reported done) |
 | M3 | Finish and reveal + playtest gate | built 2026-12-02, phone check done; playtest deferred, gates M5+ |
-| M4 | Sakhtsazi | built and verified locally 2026-12-02; commit, push, deploy and phone check pending |
+| M4 | Sakhtsazi | built and deployed 2026-12-02; phone check pending |
 | M5 | Orders and Ustad's Eye | not started (waits for playtest) |
 | M6 | Progression | not started |
 | M7 | Modes, onboarding, learning | not started |
@@ -42,10 +42,9 @@ Module tracker (update on every module close):
 | M10 | Launch | not started |
 
 ## Next step
-1. Human: say "commit, push and deploy M4" in the M4 chat (or a fresh chat: "Read STATE.md, then commit, push and deploy M4" if the working tree was carried as a patch). The agent attaches Wamikmk/naqash with push access (approve it in chat), commits "M4: Sakhtsazi", pushes main, runs the Netlify deploy-site command, checks the deploy is ready through the Netlify API, and records the commit and deploy id here.
-2. Human: on a real phone, open the live site, make one body start to finish and one sloppy body. Note: did any step feel unclear or fiddly (tear, pound, saw), did it stay under 90 s, do the lumps on a rough body look like lumps. Report in chat; add any problems to Gotchas.
-3. Human, when testers are available: run the PLAYTEST GATE (SPEC section 5, M3) on the M4 build, now including Sakhtsazi. One kid about 10 and one adult, 10 minutes each, phone or tablet, no help unless stuck. Note for each: finished a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored (add: did Sakhtsazi feel like play or a chore), favourite moment, asked to make another, showed it to anyone. Paste notes into a fresh chat with "Log the M3 playtest in STATE.md". M5 and later do not start before this.
-4. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
+1. Human: on a real phone, open the live site, make one body start to finish and one sloppy body. Note: did any step feel unclear or fiddly (tear, pound, saw), did it stay under 90 s, do the lumps on a rough body look like lumps. Report in chat; add any problems to Gotchas.
+2. Human, when testers are available: run the PLAYTEST GATE (SPEC section 5, M3) on the M4 build, now including Sakhtsazi. One kid about 10 and one adult, 10 minutes each, phone or tablet, no help unless stuck. Note for each: finished a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored (add: did Sakhtsazi feel like play or a chore), favourite moment, asked to make another, showed it to anyone. Paste notes into a fresh chat with "Log the M3 playtest in STATE.md". M5 and later do not start before this.
+3. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
 
 ## Decisions
 - 2026-12-02 Core concept is a cozy creative toy plus gentle commissions plus a discovery codex plus Silk Road progression. Reason: a pure sandbox lacks goals for adults, time pressure kills detail work, a quiz teaches facts not feel. SETTLED.
@@ -113,7 +112,7 @@ Module tracker (update on every module close):
 - 2026-12-02 (M3) Headless Chrome needs --use-angle=swiftshader --enable-unsafe-swiftshader for the Three.js turntable to render in smoke tests.
 - 2026-12-02 (M3) Smoke tests that place two motifs in a row must tap twice for the second: the first tap on empty space only deselects (M2 rule).
 - 2026-12-02 (M3) A DataTexture does not follow a CanvasTexture's flipY; the metalness map rows are written bottom up by hand to line up with the painted texture.
-- 2026-12-02 (M4) In the M4 chat the auto permission check again denied add_repo with push access before the human approved it in chat; the public repo was cloned read-only and M4 was built in the working tree.
+- 2026-12-02 (M4) In the M4 chat the auto permission check again denied add_repo with push access until the human said "commit, push and deploy M4" in chat; then add_repo, push and the Netlify deploy all went through. The public repo was cloned read-only meanwhile and M4 was built in the working tree.
 - 2026-12-02 (M4) Smoke tests: the mould picker appears one render after "Start a piece" (the draft check is async). Wait for "Choose a mould" before asserting.
 - 2026-12-02 (M4) A scripted perfect run grades 100 percent in about 19 s; use deliberately sloppy input (early Next, wavy saw) to test lower grades and the texture.
 
