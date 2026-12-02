@@ -1,6 +1,6 @@
 # Naqash STATE
 
-Updated: 2026-12-02 UTC | Commit: M3_COMMIT (M3) | Source: /state refresh in Paper Mache Game Project chat (M3 build)
+Updated: 2026-12-02 08:25 UTC | Commit: e98be3a (M3) | Source: /state refresh in Paper Mache Game Project chat (M3 close)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
@@ -8,8 +8,8 @@ Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monet
 
 ## Current status
 M3 is built and verified locally. The playtest gate is OPEN: no later module until it is logged.
-- Code: https://github.com/Wamikmk/naqash, branch main, commit M3_COMMIT "M3: finish and reveal".
-- Deploy: M3_DEPLOY
+- Code: https://github.com/Wamikmk/naqash, branch main, commit e98be3a "M3: finish and reveal". GitHub Actions CI not checked from chat (gh token invalid).
+- Deployed to production: https://naqash-game.netlify.app, Netlify deploy 6b0fd57b989817f11c6e144b, state ready, published 2026-12-02 08:23 UTC, built by Netlify from the repo source (4 files changed). Live page not opened from chat (proxy blocks netlify.app).
 - Human checks from M1 and M2 reported done by the human at the start of the M3 chat ("Chks done"): real phone painting and motif drag, gallery review. No problems were reported. Details not recorded; add any stutter or motif notes to Gotchas if seen.
 - What M3 added:
   - Finish scene after "Finish piece": steps Gold, Varnish, Polish, Reveal. The draft stays the draft (profile.draftId) until Reveal; "Back to painting" resets finish to 0 and returns to the editor.
