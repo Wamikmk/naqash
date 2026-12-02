@@ -23,6 +23,7 @@ M5 ENGINE is built and verified locally; M5 is NOT closed. The human chose (2026
   - Browser smoke test (headless Chrome, 390x844 dpr 2, vite preview, script not in repo): 17 checks pass, no page errors. Letters hidden without the flag, shown after `#orders`, flag survives reload; tea seller letter; mould picker shows the order and only the plate; ready body; editor strip 0 of 2, then 2 of 2 after one 6-fold gold chinar; draft carries orderId; gold, varnish, polish; Ustad's Eye 2 stars (no border bonus) with the bonus line; profile coins 13 (5 finish + 8 order), bestStars 2, Srinagar +2; grade saved on the piece; teacher letter unlocked and listed first; `#orders-off` hides letters.
   - Screenshots reviewed by eye: letters, picker, editor strip, Ustad's Eye card. Fixed after review: brief wording ("At least 6 chinar leaves", not "6 of chinar leaf"); the tea seller letter asked for "the red ones", which fail contrast on the default red ground, so it now asks for golden ones.
   - NOT checked: real phone; Ustad mode end to end in a browser (unit tested only); real players.
+- Pushed to GitHub as d90fdd0 (M5 engine). NOT deployed: the session's permission check denied running the Netlify deploy command, even after the human said yes. Production still runs M4 (deploy 6b0fdbc92a8662ab16810729).
 - Netlify repo link: NOT active unless the human linked it. Deploy with the deploy-site command.
 
 Module tracker (update on every module close):
@@ -125,6 +126,7 @@ Module tracker (update on every module close):
 - 2026-12-02 (M4) A scripted perfect run grades 100 percent in about 19 s; use deliberately sloppy input (early Next, wavy saw) to test lower grades and the texture.
 - 2026-12-02 (M5) idb stores `draftId: undefined` as a present key with no value, so a profile read back shows draftId null after a reveal. Check `!draftId`, not `'draftId' in profile`.
 - 2026-12-02 (M5) In the M5 chat add_repo with push access was allowed at the start of the chat (no denial this time). Commit and push still wait for the human to ask (CLAUDE.md).
+- 2026-12-02 (M5) The permission check denied `npx @netlify/mcp` (the deploy-site command) even though the human had said yes to deploy in chat. Instead: the human runs the deploy (link the repo in Netlify so a push builds, or run the command locally), or approves it again in a new chat.
 
 ## Open questions
 - Final game title: Naqash or Gul-Andar-Gul or other.
