@@ -185,11 +185,11 @@ describe('delete, update, hit test', () => {
 });
 
 describe('save v3 (M2)', () => {
-  it('SAVE_VERSION is 3 and a v2 save upgrades unchanged', () => {
-    expect(SAVE_VERSION).toBe(3);
-    const v2 = { ...defaultProfile(), version: 2, coins: 7, draftId: 'p1' };
+  it('a v2 save upgrades unchanged (to the current version, 4 since M4)', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(3);
+    const { sakhtsazi: _s, ...v2 } = { ...defaultProfile(), version: 2, coins: 7, draftId: 'p1' };
     const out = migrate(v2);
-    expect(out.version).toBe(3);
+    expect(out.version).toBe(SAVE_VERSION);
     expect(out.coins).toBe(7);
     expect(out.draftId).toBe('p1');
     expect(migrations[2]({ a: 1 })).toEqual({ a: 1 });

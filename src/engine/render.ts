@@ -24,6 +24,7 @@ export function renderPiece(ctx: CanvasRenderingContext2D, piece: Piece, view: V
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   drawBody(ctx, s, piece.baseColor, w, h);
+  drawMouldTexture(ctx, s, piece, w, h);
   ctx.save();
   tracePaintArea(ctx, s, w, h);
   ctx.clip();
@@ -55,6 +56,62 @@ export function drawBody(ctx: CanvasRenderingContext2D, s: Surface, base: string
   ctx.stroke();
   traceOutline(ctx, s, w, h, ctx.lineWidth / 2 + 1);
   ctx.stroke();
+}
+
+// The body under the base coat (M4): a body made with a lower mouldGrade shows lumps and paper
+// fibres through the paint. Seeded by the piece id, so it is the same on every render. A body at
+// MOULD_SMOOTH or better draws nothing (and every piece made before M4 has mouldGrade 1).
+export const MOULD_SMOOTH = 0.97;
+
+export function mouldRoughness(grade: number): number {
+  if (!(grade < MOULD_SMOOTH)) return 0;
+  // Square root: a slightly uneven body (about 0.8) already shows, the roughest (0.4) shows most.
+  return Math.sqrt(Math.min(1, (MOULD_SMOOTH - grade) / (MOULD_SMOOTH - 0.4)));
+}
+
+export function drawMouldTexture(ctx: CanvasRenderingContext2D, s: Surface, piece: Pick<Piece, 'id' | 'mouldGrade'>, w: number, h: number) {
+  const k = mouldRoughness(piece.mouldGrade);
+  if (k <= 0) return;
+  let seed = 2166136261;
+  for (const ch of piece.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => {
+    seed = Math.imul(seed ^ (seed >>> 15), 2246822507);
+    seed = Math.imul(seed ^ (seed >>> 13), 3266489909);
+    return ((seed ^= seed >>> 16) >>> 0) / 4294967296;
+  };
+  ctx.save();
+  traceOutline(ctx, s, w, h, 1);
+  ctx.clip();
+  // Lumps: soft light and shadow pairs, as uneven pulp catches the light.
+  // Each lump: shadow on the lower right, light on the upper left, as the sheen in drawBody.
+  const lumps = Math.round(14 + 26 * k);
+  for (let i = 0; i < lumps; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const r = h * (0.025 + rnd() * 0.04);
+    for (const [dx, col] of [[r * 0.3, `rgba(40,15,0,${0.2 * k})`], [-r * 0.3, `rgba(255,245,225,${0.16 * k})`]] as const) {
+      const g = ctx.createRadialGradient(x + dx, y + dx, 0, x + dx, y + dx, r);
+      g.addColorStop(0, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x + dx - r, y + dx - r, 2 * r, 2 * r);
+    }
+  }
+  // Paper fibres: short thin curves.
+  ctx.lineWidth = Math.max(0.5, h * 0.002);
+  ctx.strokeStyle = `rgba(0,0,0,${0.12 * k})`;
+  const fibres = Math.round(24 * k);
+  for (let i = 0; i < fibres; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const a = rnd() * Math.PI;
+    const l = h * (0.02 + rnd() * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + Math.cos(a + 0.6) * l * 0.5, y + Math.sin(a + 0.6) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // Run fn once per symmetry copy with the canvas transform for that copy.

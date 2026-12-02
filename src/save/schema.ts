@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -21,6 +21,8 @@ export interface Profile {
   flags: Record<string, boolean>; // tutorial steps, one-off events
   shelf: string[]; // piece ids in display order
   draftId?: string; // v2: piece being painted, resumed on return (its record is piece:<draftId>)
+  // v4 (M4): Sakhtsazi record. runs >= 1 unlocks the skip; a skipped body uses `best` as mouldGrade.
+  sakhtsazi?: { runs: number; best: number };
 }
 
 export function defaultProfile(now = Date.now()): Profile {
@@ -70,6 +72,9 @@ export const migrations: Record<number, Migration> = {
   // v2 -> v3 (M2): piece records gain optional MotifNode fields `sym` and `flip`, and motifs and
   // borders render for real. Old pieces stay valid as they are; the profile is unchanged.
   2: (o) => o,
+  // v3 -> v4 (M4): adds optional `sakhtsazi` ({ runs, best }). A v3 player has made no body yet,
+  // so it stays absent; pieces keep their mouldGrade (1 for everything painted before M4).
+  3: (o) => o,
 };
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {
@@ -98,6 +103,8 @@ export function isProfileShape(p: Profile): boolean {
     Array.isArray(p.unlocked.objects) && Array.isArray(p.unlocked.cities) &&
     Array.isArray(p.codex) && Array.isArray(p.shelf) &&
     typeof p.reputation === 'object' && typeof p.bestStars === 'object' && typeof p.flags === 'object' &&
-    (p.draftId === undefined || typeof p.draftId === 'string')
+    (p.draftId === undefined || typeof p.draftId === 'string') &&
+    (p.sakhtsazi === undefined ||
+      (typeof p.sakhtsazi === 'object' && typeof p.sakhtsazi.runs === 'number' && typeof p.sakhtsazi.best === 'number'))
   );
 }

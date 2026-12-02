@@ -1,0 +1,136 @@
+// Sakhtsazi (M4): the body is made before it is painted. Seven short steps, about a minute in
+// all, never more than 90 seconds: each step's "Next" unlocks early at its threshold, and always
+// once its time budget runs out. The canvas is driven by SakhtsaziView; Preact renders the text.
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { SakhtsaziView } from '../../sakhtsazi/view';
+import { gradeLabel, gradeLine, mouldGrade, STEPS, type Scores, type StepId } from '../../sakhtsazi/logic';
+import { surfaceFor, type PaintableType } from '../../engine/surfaces';
+
+export interface BodyResult {
+  grade: number;
+  scores: Scores;
+}
+
+interface Props {
+  objectType: PaintableType;
+  seed: string;
+  reducedMotion: boolean;
+  onDone: (r: BodyResult) => void;
+  onBack: () => void;
+}
+
+const AUTO_NEXT_MS = 450; // a short beat after a step completes itself
+
+export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<SakhtsaziView | null>(null);
+  const scores = useRef<Scores>({ pound: 0, press: 0, saw: 0, smooth: 0 });
+  const [i, setI] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [overBudget, setOverBudget] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [result, setResult] = useState<BodyResult | null>(null);
+  const step = STEPS[i];
+
+  useLayoutEffect(() => {
+    const v = new SakhtsaziView(host.current!, surfaceFor(objectType), seed, reducedMotion);
+    view.current = v;
+    v.onProgress = setProgress;
+    return () => {
+      v.destroy();
+      view.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const v = view.current;
+    if (!v || result) return;
+    setOverBudget(false);
+    setCompleted(false);
+    v.setStep(step.id);
+    let auto = 0;
+    v.onDone = () => {
+      setCompleted(true);
+      auto = window.setTimeout(() => advance(step.id), AUTO_NEXT_MS);
+    };
+    const budget = window.setTimeout(() => setOverBudget(true), step.budgetMs);
+    return () => {
+      clearTimeout(auto);
+      clearTimeout(budget);
+    };
+  }, [i, result]);
+
+  function advance(id: StepId) {
+    const v = view.current;
+    if (!v) return;
+    if (id === 'pound' || id === 'press' || id === 'saw' || id === 'smooth') scores.current = { ...scores.current, [id]: v.scoreOf(id) };
+    if (i + 1 < STEPS.length) return setI(i + 1);
+    const sc = scores.current;
+    setResult({ grade: mouldGrade(sc), scores: sc });
+  }
+
+  function next() {
+    // Stopping the saw short still parts the halves, and the mould still dries: those steps end
+    // by themselves a moment later.
+    if (!completed && view.current?.nudge()) return;
+    advance(step.id);
+  }
+
+  const canNext = completed || progress >= step.min || overBudget;
+  const pct = Math.round(Math.min(1, progress) * 100);
+
+  useEffect(() => {
+    if (result) view.current?.destroy();
+  }, [result]);
+
+  if (result) {
+    return (
+      <section class="scene sakhtsazi">
+        <h2>The body is ready</h2>
+        <p class="grade-big" data-testid="mould-grade">
+          {gradeLabel(result.grade)} <small>({Math.round(result.grade * 100)}%)</small>
+        </p>
+        <p class="sub center-text">{gradeLine(result.scores)}</p>
+        <ul class="score-list">
+          {(['pound', 'press', 'saw', 'smooth'] as const).map((k) => (
+            <li key={k}>
+              <span>{STEPS.find((s) => s.id === k)!.label}</span>
+              <span class="meter"><span style={{ width: `${Math.round(result.scores[k] * 100)}%` }} /></span>
+            </li>
+          ))}
+        </ul>
+        <p class="sub center-text">A smoother body shows fewer lumps under the paint.</p>
+        <div class="footer">
+          <button class="primary" onClick={() => onDone(result)} data-testid="to-base">Choose the base coat</button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section class="scene sakhtsazi">
+      <div class="topbar">
+        <button class="back" onClick={onBack}>Back</button>
+      </div>
+      <ol class="steps small" aria-label="Making the body">
+        {STEPS.map((s, k) => (
+          <li key={s.id} class={k === i ? 'on' : k < i ? 'done' : ''} aria-current={k === i ? 'step' : undefined}>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <div ref={host} class="stage-host" />
+      <h2>{step.title}</h2>
+      <p class="sub">{step.hint}</p>
+      <div class="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={step.label}>
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <div class="footer">
+        <button class="primary" onClick={next} disabled={!canNext || completed} data-testid="sak-next">
+          {completed ? 'Done!' : canNext ? (i + 1 < STEPS.length ? 'Next' : 'Finish the body') : `Keep going (${pct}%)`}
+        </button>
+      </div>
+    </section>
+  );
+}

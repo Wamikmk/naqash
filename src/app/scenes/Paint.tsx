@@ -21,6 +21,8 @@ import type { BorderNode } from '../../game/types';
 import { galleryPiece } from './Gallery';
 import { Thumb } from './Shelf';
 import { createAutosave, flushOnHide } from '../../save/autosave';
+import { Sakhtsazi, type BodyResult } from './Sakhtsazi';
+import { gradeLabel, recordRun } from '../../sakhtsazi/logic';
 
 // Until M6 applies object unlocks, every paintable object is offered (as the full motif tray is),
 // so the M3 playtest gets the whole toy. The kalamdan stays for its Hamadan chapter.
@@ -42,18 +44,25 @@ export function Paint({ profile }: { profile: Profile }) {
   return <Editor profile={profile} initial={draft} onDiscard={() => setDraft(null)} />;
 }
 
+// Mould picker, then Sakhtsazi (or a ready body once the player has made one), then the base
+// coat (M4). The draft piece is created as soon as the body exists, so leaving at the base coat
+// keeps it: "Continue your piece" opens it in the editor (base coat is a tab there too).
 function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) => void }) {
   const objects = PAINTABLE;
+  const [stage, setStage] = useState<'mould' | 'make' | 'base'>('mould');
   const [obj, setObj] = useState<PaintableType>('plate');
+  const [body, setBody] = useState<Piece | null>(null);
+  const [seed] = useState(() => newId('s'));
   const bases = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id) && p.id !== 'gold');
   const [base, setBaseColor] = useState(bases.find((b) => b.id === 'vermilion')?.id ?? bases[0].id);
+  const made = profile.sakhtsazi;
 
-  async function start() {
+  async function createBody(grade: number) {
     const now = Date.now();
     const piece: Piece = {
       id: newId(),
       objectType: obj,
-      mouldGrade: 1,
+      mouldGrade: grade,
       baseColor: base,
       nodes: [],
       finish: { varnish: 0, polish: 0 },
@@ -62,24 +71,69 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
     };
     await repo.savePiece(piece);
     updateProfile((p) => ({ ...p, draftId: piece.id }));
+    setBody(piece);
+    setStage('base');
+  }
+
+  async function made_(r: BodyResult) {
+    updateProfile((p) => ({ ...p, sakhtsazi: recordRun(p.sakhtsazi, r.grade) }));
+    await createBody(r.grade);
+  }
+
+  async function start() {
+    if (!body) return;
+    const piece = { ...body, baseColor: base, updatedAt: Date.now() };
+    await repo.savePiece(piece);
     onStart(piece);
+  }
+
+  if (stage === 'make') {
+    return (
+      <Sakhtsazi
+        objectType={obj}
+        seed={seed}
+        reducedMotion={profile.settings.reducedMotion}
+        onDone={(r) => void made_(r)}
+        onBack={() => setStage('mould')}
+      />
+    );
+  }
+
+  if (stage === 'base' && body) {
+    return (
+      <section class="scene paint">
+        <button class="back" onClick={() => go('workshop')}>Back</button>
+        <h2>The base coat</h2>
+        <p class="sub">A naqash always starts with one strong colour.</p>
+        <div class="body-preview">
+          <Thumb piece={{ ...body, baseColor: base }} width={surfaceFor(obj).shape === 'circle' ? 220 : 300} />
+        </div>
+        <p class="sub center-text">Body: {gradeLabel(body.mouldGrade)}</p>
+        <Swatches ids={bases.map((b) => b.id)} value={base} onPick={setBaseColor} label="Base coat" />
+        <button class="primary wide" onClick={() => void start()} data-testid="begin">Begin painting</button>
+      </section>
+    );
   }
 
   return (
     <section class="scene paint">
       <button class="back" onClick={() => go('workshop')}>Back</button>
-      <h2>A new piece</h2>
-      <p class="sub">Choose the object, then its base coat. A naqash always starts with one strong colour.</p>
-      <div class="choice-row" role="radiogroup" aria-label="Object">
+      <h2>Choose a mould</h2>
+      <p class="sub">First the sakhtsaz makes the body from paper pulp, pressed on a wooden mould.</p>
+      <div class="choice-row" role="radiogroup" aria-label="Mould">
         {objects.map((o) => (
           <button key={o} role="radio" aria-checked={o === obj} class={o === obj ? 'chip on' : 'chip'} onClick={() => setObj(o)}>
             {SURFACES[o].label}
           </button>
         ))}
       </div>
-      <div class={`preview ${surfaceFor(obj).shape}`} style={{ background: PIGMENTS.find((p) => p.id === base)?.css, aspectRatio: String(surfaceFor(obj).aspect) }} />
-      <Swatches ids={bases.map((b) => b.id)} value={base} onPick={setBaseColor} label="Base coat" />
-      <button class="primary wide" onClick={() => void start()}>Begin painting</button>
+      <div class={`preview mould ${surfaceFor(obj).shape}`} style={{ aspectRatio: String(surfaceFor(obj).aspect) }} />
+      <button class="primary wide" onClick={() => setStage('make')} data-testid="make-body">Make the body</button>
+      {made && made.runs > 0 && (
+        <button class="wide" onClick={() => void createBody(made.best)} data-testid="skip-body">
+          Use a ready body ({gradeLabel(made.best)}, your best)
+        </button>
+      )}
     </section>
   );
 }
@@ -200,6 +254,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
     <section class="scene paint editor">
       <div class="topbar">
         <button class="back" onClick={() => void saver.current.flush().then(() => go('workshop'))}>Back</button>
+        <span class="body-chip" title="How smooth the body is (from Sakhtsazi)">Body: {gradeLabel(initial.mouldGrade)}</span>
         <span class="spacer" />
         <button class="icon" onClick={undo} disabled={!h.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
         <button class="icon" onClick={redo} disabled={!h.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>

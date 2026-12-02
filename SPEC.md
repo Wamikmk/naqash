@@ -120,7 +120,7 @@ type Rule =
 
 ### 4.1 Save system (built in M0)
 - **Where:** IndexedDB on the player's device, through `SaveRepo` (src/save/repo.ts). No accounts, no server.
-- **What:** one `profile` record (settings, mode, coins, reputation, unlocks, codex, best stars, tutorial flags, shelf order) plus one `piece:<id>` record per piece (its scene graph). Pieces are small JSON, not images.
+- **What:** one `profile` record (settings, mode, coins, reputation, unlocks, codex, best stars, tutorial flags, shelf order, Sakhtsazi runs and best body from M4) plus one `piece:<id>` record per piece (its scene graph). Pieces are small JSON, not images.
 - **When:** autosave, debounced 600 ms after any profile change, plus an instant flush when the tab is hidden or closed. Pieces save when finished; from M1 also while painting.
 - **Safety:** every save carries `version`; `migrate()` upgrades old saves step by step and refuses saves from a newer build. A `profile:backup` slot keeps the last clean load, used if the main record is damaged.
 - **Eviction:** the game calls `navigator.storage.persist()`. Safari clears site data after 7 days without a visit unless the game is added to the Home Screen, so M10 must prompt iPhone players to install it.
