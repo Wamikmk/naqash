@@ -14,8 +14,13 @@ export interface MotifNode {
   rot: number; // radians
   fill: PigmentId;
   outline: 'gold' | 'none';
+  // Nesting (M2): the motif sits inside its parent (gul-andar-gul). x, y stay absolute; moving,
+  // turning or scaling the parent carries its children along. A child shares its parent's sym.
   parentId?: string;
-  symmetryGroup?: string;
+  symmetryGroup?: string; // reserved; M2 stores symmetry as intent in `sym` instead (STATE decision)
+  // Symmetry stored once as intent and expanded at render, as for strokes (M2, optional).
+  sym?: Symmetry;
+  flip?: boolean; // mirrored left to right (a bird facing the other way) (M2, optional)
 }
 
 // Symmetry about the surface centre: `fold` rotations, each optionally mirrored

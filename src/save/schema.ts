@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -67,6 +67,9 @@ export const migrations: Record<number, Migration> = {
     const { draftId: _ignored, ...rest } = o;
     return rest;
   },
+  // v2 -> v3 (M2): piece records gain optional MotifNode fields `sym` and `flip`, and motifs and
+  // borders render for real. Old pieces stay valid as they are; the profile is unchanged.
+  2: (o) => o,
 };
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {

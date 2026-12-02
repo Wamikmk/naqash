@@ -64,3 +64,24 @@ button.icon { min-width: 48px; font-size: 1.4rem; line-height: 1; padding: 8px; 
 .thumb { display: block; margin: 0 auto 6px; }
 .grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
 .grid li { text-align: center; }
+
+/* Gallery (M2 debug page) */
+.gal { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.gal li { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.gal .pair { display: flex; gap: 8px; align-items: center; }
+.gal small { color: var(--muted); max-width: 300px; }
+.gallery { max-width: 1100px; }
+main:has(.gallery) { max-width: 1100px; }
+.debug-link { text-align: center; margin-top: 18px; }
+
+/* Paint tools (M2) */
+.tray { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0 2px; }
+.motif-btn { width: 54px; height: 54px; min-height: 54px; padding: 3px; border-radius: 12px; border-width: 1.5px; background: #fbf6ea; display: grid; place-items: center; }
+.motif-btn.on { border-color: var(--vermilion); box-shadow: 0 0 0 2px var(--gold); }
+.border-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 8px; border-width: 1.5px; font-size: 0.85rem; }
+.border-btn .thumb { margin: 0; }
+.hint { text-align: center; font-size: 0.92rem; margin: 4px 0; min-height: 2.4em; }
+.border-list { list-style: none; padding: 0; margin: 6px 0; }
+.border-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.border-list .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #d8ccb8; display: inline-block; }
+.tab { padding: 8px 4px; }

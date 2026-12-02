@@ -70,6 +70,9 @@ export function Workshop({ profile }: { profile: Profile }) {
           />
         </label>
       </details>
+      <p class="debug-link">
+        <button class="link" onClick={() => go('gallery')}>Motif gallery (for review)</button>
+      </p>
     </section>
   );
 }

@@ -1,16 +1,25 @@
-// Paint scene (M1): pick an object and base coat, then paint with the fine brush and symmetry.
+// Paint scene: pick an object and base coat, then paint. M1: fine brush, symmetry, undo.
+// M2: vine-grow brush, motif stamps (place, move, scale, turn, nest, flip, gold edge), borders.
 // The canvas is driven imperatively by PaintView; Preact only renders the toolbars.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { go, repo, updateProfile, notify } from '../runtime';
 import type { Profile } from '../../save/schema';
 import { newId, type ObjectType, type Piece, type StrokeNode, type Symmetry } from '../../game/types';
 import { PIGMENTS } from '../../content/pigments';
 import { SURFACES, surfaceFor } from '../../engine/surfaces';
-import { PaintView } from '../../engine/paintView';
+import { PaintView, type ToolId } from '../../engine/paintView';
 import { History } from '../../engine/history';
-import { addNode, clearNodes, docOf, setBase, withDoc, type Doc } from '../../engine/graph';
+import { addNode, clearNodes, docOf, removeNode, replaceNode, setBase, withDoc, type Doc } from '../../engine/graph';
 import { BRUSH_SIZES } from '../../engine/brush';
+import { MOTIFS, motifDef, motifShape } from '../../motifs/registry';
+import { BORDERS } from '../../motifs/borders';
+import { drawLayers } from '../../motifs/draw';
+import { findMotif, placeInside, removeTree, setParent, updateMotif } from '../../engine/motifOps';
+import { nextBand } from '../../engine/band';
+import type { BorderNode } from '../../game/types';
+import { galleryPiece } from './Gallery';
+import { Thumb } from './Shelf';
 import { createAutosave, flushOnHide } from '../../save/autosave';
 
 const PAINTABLE: ObjectType[] = ['plate', 'boxLid'];
@@ -83,7 +92,10 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const [, bump] = useState(0); // re-render toolbars after history changes
 
   const pigments = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id));
-  const [tool, setTool] = useState<'brush' | 'base'>('brush');
+  const [tab, setTab] = useState<'brush' | 'stamp' | 'border' | 'base'>('brush');
+  const [brushKind, setBrushKind] = useState<'fine' | 'vine'>('fine');
+  const [motifId, setMotifId] = useState('rose');
+  const [selected, setSelected] = useState<string | null>(null);
   const [color, setColor] = useState(initial.baseColor === 'gold' ? 'white' : 'gold');
   const [size, setSize] = useState<number>(BRUSH_SIZES[1].width);
   const [sym, setSym] = useState<Symmetry>(surface.defaultSym);
@@ -102,13 +114,23 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const undo = () => hist.current.undo() && apply(hist.current.value);
   const redo = () => hist.current.redo() && apply(hist.current.value);
 
-  useEffect(() => {
+  // Created in a layout effect so it exists before the settings effects below run.
+  useLayoutEffect(() => {
     const v = new PaintView(host.current!);
     view.current = v;
     v.setPiece(piece.current);
     v.onCommit = (n: StrokeNode) => edit((d) => addNode(d, n));
+    v.onDocEdit = edit;
+    v.onSelect = setSelected;
     const offHide = flushOnHide(saver.current);
     const onKey = (e: KeyboardEvent) => {
+      const sel = v.selection;
+      if (sel && (e.key === 'Delete' || e.key === 'Backspace') && !(e.target instanceof HTMLInputElement)) {
+        edit((d) => removeTree(d, sel));
+        e.preventDefault();
+        return;
+      }
+      if (sel && e.key === 'Escape') return v.select(null);
       if (!(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) undo();
@@ -126,9 +148,14 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
     };
   }, []);
 
-  useEffect(() => view.current?.setBrush({ color, width: size }), [color, size]);
-  useEffect(() => view.current?.setSymmetry(sym), [sym]);
-  useEffect(() => view.current?.setGuides(guides), [guides]);
+  const viewTool: ToolId = tab === 'brush' ? brushKind : tab === 'stamp' ? 'stamp' : 'none';
+  // Layout effects: the view must have the new tool and settings before the next pointer event.
+  // A plain effect runs a frame later, so a quick tap after picking a motif used the old one.
+  useLayoutEffect(() => view.current?.setTool(viewTool), [viewTool]);
+  useLayoutEffect(() => view.current?.setBrush({ color, width: size }), [color, size]);
+  useLayoutEffect(() => view.current?.setStamp({ motifId, fill: color, outline: 'none', scale: 1 }), [motifId, color]);
+  useLayoutEffect(() => view.current?.setSymmetry(sym), [sym]);
+  useLayoutEffect(() => view.current?.setGuides(guides), [guides]);
 
   async function finish() {
     await saver.current.flush();
@@ -149,6 +176,24 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
 
   const h = hist.current;
   const strokes = piece.current.nodes.length;
+  const selectedNode = selected ? findMotif(piece.current, selected) : undefined;
+  const borders = piece.current.nodes.filter((n): n is BorderNode => n.kind === 'border');
+  const band = nextBand(surface, borders);
+  const symRow = (
+    <div class="choice-row sym" aria-label="Symmetry">
+      {surface.folds.map((f) => (
+        <button key={f} class={sym.fold === f ? 'chip on' : 'chip'} onClick={() => setSym({ ...sym, fold: f })}>
+          {f === 1 ? 'No turn' : `${f}-fold`}
+        </button>
+      ))}
+      <button class={sym.mirror ? 'chip on' : 'chip'} aria-pressed={sym.mirror} onClick={() => setSym({ ...sym, mirror: !sym.mirror })}>
+        Mirror
+      </button>
+      <button class={guides ? 'chip on' : 'chip'} aria-pressed={guides} onClick={() => setGuides(!guides)}>
+        Guides
+      </button>
+    </div>
+  );
 
   return (
     <section class="scene paint editor">
@@ -162,12 +207,19 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
       <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="paint-canvas" />
 
       <div class="tabs" role="tablist">
-        <button role="tab" aria-selected={tool === 'brush'} class={tool === 'brush' ? 'tab on' : 'tab'} onClick={() => setTool('brush')}>Brush</button>
-        <button role="tab" aria-selected={tool === 'base'} class={tool === 'base' ? 'tab on' : 'tab'} onClick={() => setTool('base')}>Base coat</button>
+        {(['brush', 'stamp', 'border', 'base'] as const).map((t) => (
+          <button key={t} role="tab" aria-selected={tab === t} class={tab === t ? 'tab on' : 'tab'} onClick={() => setTab(t)}>
+            {TAB_LABEL[t]}
+          </button>
+        ))}
       </div>
 
-      {tool === 'brush' ? (
+      {tab === 'brush' && (
         <>
+          <div class="choice-row" aria-label="Brush">
+            <button class={brushKind === 'fine' ? 'chip on' : 'chip'} aria-pressed={brushKind === 'fine'} onClick={() => setBrushKind('fine')}>Fine brush</button>
+            <button class={brushKind === 'vine' ? 'chip on' : 'chip'} aria-pressed={brushKind === 'vine'} onClick={() => setBrushKind('vine')}>Vine (leaves grow)</button>
+          </div>
           <Swatches ids={pigments.map((p) => p.id)} value={color} onPick={setColor} label="Paint colour" />
           <div class="choice-row" aria-label="Brush size">
             {BRUSH_SIZES.map((b) => (
@@ -177,21 +229,95 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
               </button>
             ))}
           </div>
-          <div class="choice-row sym" aria-label="Symmetry">
-            {surface.folds.map((f) => (
-              <button key={f} class={sym.fold === f ? 'chip on' : 'chip'} onClick={() => setSym({ ...sym, fold: f })}>
-                {f === 1 ? 'No turn' : `${f}-fold`}
+          {symRow}
+        </>
+      )}
+
+      {tab === 'stamp' && (
+        <>
+          <div class="tray" role="radiogroup" aria-label="Motifs">
+            {MOTIFS.map((m) => (
+              <button
+                key={m.id}
+                role="radio"
+                aria-checked={m.id === motifId}
+                class={m.id === motifId ? 'motif-btn on' : 'motif-btn'}
+                title={m.local ? `${m.name} (${m.local})` : m.name}
+                aria-label={m.name}
+                data-motif={m.id}
+                onClick={() => {
+                  setMotifId(m.id);
+                  if (profile.unlocked.pigments.includes(m.defaultFill)) setColor(m.defaultFill);
+                }}
+              >
+                <MotifIcon id={m.id} fill={profile.unlocked.pigments.includes(m.defaultFill) ? m.defaultFill : color} />
               </button>
             ))}
-            <button class={sym.mirror ? 'chip on' : 'chip'} aria-pressed={sym.mirror} onClick={() => setSym({ ...sym, mirror: !sym.mirror })}>
-              Mirror
-            </button>
-            <button class={guides ? 'chip on' : 'chip'} aria-pressed={guides} onClick={() => setGuides(!guides)}>
-              Guides
-            </button>
           </div>
+          <p class="sub hint">{selectedNode ? selectedHint(selectedNode.motifId, !!selectedNode.parentId) : stampHint(motifId)}</p>
+          <Swatches
+            ids={pigments.map((p) => p.id)}
+            value={selectedNode ? selectedNode.fill : color}
+            onPick={(c) => {
+              setColor(c);
+              if (selectedNode) edit((d) => updateMotif(d, selectedNode.id, { fill: c }));
+            }}
+            label="Motif colour"
+          />
+          {selectedNode && (
+            <div class="choice-row" aria-label="Selected motif">
+              <button
+                class={selectedNode.outline === 'gold' ? 'chip on' : 'chip'}
+                aria-pressed={selectedNode.outline === 'gold'}
+                onClick={() => edit((d) => updateMotif(d, selectedNode.id, { outline: selectedNode.outline === 'gold' ? 'none' : 'gold' }))}
+              >
+                Gold edge
+              </button>
+              <button class={selectedNode.flip ? 'chip on' : 'chip'} aria-pressed={!!selectedNode.flip} onClick={() => edit((d) => updateMotif(d, selectedNode.id, { flip: !selectedNode.flip }))}>
+                Flip
+              </button>
+              <button class="chip" onClick={() => edit((d) => placeInside(d, selectedNode.id, motifId, color))}>
+                Put {motifDef(motifId)?.name.toLowerCase()} inside
+              </button>
+              {selectedNode.parentId && (
+                <button class="chip" onClick={() => edit((d) => setParent(d, selectedNode.id, undefined))}>Take out</button>
+              )}
+              <button class="chip" onClick={() => edit((d) => removeTree(d, selectedNode.id))}>Delete</button>
+            </div>
+          )}
+          {symRow}
         </>
-      ) : (
+      )}
+
+      {tab === 'border' && (
+        <>
+          <p class="sub hint">Borders run round the rim. Each new one goes just inside the last.</p>
+          <Swatches ids={pigments.map((p) => p.id)} value={color} onPick={setColor} label="Border colour" />
+          <div class="tray borders" aria-label="Add a border">
+            {BORDERS.map((b) => (
+              <button key={b.id} class="border-btn" data-border={b.id} disabled={!band} onClick={() => band && edit((d) => addNode(d, { kind: 'border', id: newId('b'), patternId: b.id, band, color }))}>
+                <Thumb piece={galleryPiece(initial.objectType, piece.current.baseColor, [{ kind: 'border', id: 'x', patternId: b.id, band: [0.035, 0.12], color }], 'icon')} width={initial.objectType === 'boxLid' ? 84 : 64} />
+                <span>{b.name}</span>
+              </button>
+            ))}
+          </div>
+          {!band && <p class="sub hint">The rim is full. Remove a border to add another.</p>}
+          {borders.length > 0 && (
+            <ul class="border-list">
+              {borders.map((b, i) => (
+                <li key={b.id}>
+                  <span class="sw" style={{ background: PIGMENTS.find((p) => p.id === b.color)?.css }} />
+                  {i + 1}. {BORDERS.find((x) => x.id === b.patternId)?.name ?? b.patternId}
+                  <button class="link" onClick={() => edit((d) => replaceNode(d, { ...b, color }))} disabled={b.color === color}>Use this colour</button>
+                  <button class="link" onClick={() => edit((d) => removeNode(d, b.id))}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {tab === 'base' && (
         <>
           <p class="sub">Change the base coat. Your brushwork stays on top.</p>
           <Swatches
@@ -234,4 +360,34 @@ function Swatches({ ids, value, onPick, label }: { ids: string[]; value: string;
       })}
     </div>
   );
+}
+
+const TAB_LABEL = { brush: 'Brush', stamp: 'Motifs', border: 'Border', base: 'Base coat' } as const;
+
+function stampHint(motifId: string) {
+  const m = motifDef(motifId);
+  return m ? `${m.name}${m.local ? ` (${m.local})` : ''}: ${m.meaning} Tap the piece to place it.` : '';
+}
+
+function selectedHint(motifId: string, nested: boolean) {
+  const name = motifDef(motifId)?.name ?? 'Motif';
+  return nested
+    ? `${name}, tucked inside another motif. Drag it out to free it.`
+    : `${name}: drag to move, drag the gold handle to turn and resize. Drop it on a bigger motif to tuck it inside.`;
+}
+
+// A motif drawn small for the tray. Same shapes and colours as on the piece.
+function MotifIcon({ id, fill, size = 44 }: { id: string; fill: string; size?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = size * dpr;
+    c.height = size * dpr;
+    const ctx = c.getContext('2d')!;
+    const k = (size / 2) * 0.92 * dpr;
+    ctx.setTransform(k, 0, 0, k, (size / 2) * dpr, (size / 2) * dpr);
+    drawLayers(ctx, motifShape(id), fill, `m:${id}`, false, k);
+  }, [id, fill, size]);
+  return <canvas ref={ref} style={{ width: `${size}px`, height: `${size}px` }} aria-hidden="true" />;
 }

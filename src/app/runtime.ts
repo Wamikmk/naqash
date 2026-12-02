@@ -5,7 +5,9 @@ import { createAutosave } from '../save/autosave';
 import { NewerSaveError, type Profile } from '../save/schema';
 
 export const repo = new SaveRepo(idbKV());
-export const app = createStore<AppState>({ ready: false, scene: 'workshop', profile: null });
+// #gallery opens the debug motif gallery directly (M2).
+const startScene = typeof location !== 'undefined' && location.hash === '#gallery' ? 'gallery' : 'workshop';
+export const app = createStore<AppState>({ ready: false, scene: startScene, profile: null });
 
 export const autosave = createAutosave(async () => {
   const p = app.get().profile;

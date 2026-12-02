@@ -68,7 +68,7 @@ describe('migrations', () => {
     const { draftId: _d, ...v1 } = { ...defaultProfile(), version: 1, coins: 12, shelf: ['p1'] };
     const out = migrate(v1);
     expect(out.version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBe(3);
     expect(out.coins).toBe(12);
     expect(out.shelf).toEqual(['p1']);
     expect(out.draftId).toBeUndefined();

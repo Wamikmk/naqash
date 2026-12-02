@@ -5,6 +5,7 @@ import { flushOnHide } from '../save/autosave';
 import { Workshop } from './scenes/Workshop';
 import { Paint } from './scenes/Paint';
 import { Shelf } from './scenes/Shelf';
+import { Gallery } from './scenes/Gallery';
 
 export function App() {
   const s = useStore(app);
@@ -30,6 +31,7 @@ export function App() {
       {s.scene === 'workshop' && <Workshop profile={s.profile} />}
       {s.scene === 'paint' && <Paint profile={s.profile} />}
       {s.scene === 'shelf' && <Shelf profile={s.profile} />}
+      {s.scene === 'gallery' && <Gallery />}
     </main>
   );
 }

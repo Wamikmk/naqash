@@ -248,7 +248,7 @@ describe('scene graph renders', () => {
     expect(a.transforms).toEqual(b.transforms);
   });
 
-  it('renders every node kind without throwing (motif and border are M1 placeholders)', () => {
+  it('renders every node kind without throwing', () => {
     const { ctx, calls } = fakeCtx();
     renderPiece(
       ctx,

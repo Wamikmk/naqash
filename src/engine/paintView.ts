@@ -6,21 +6,66 @@
 //   guide  symmetry axes
 //   live   the settled part of the stroke being drawn, painted incrementally: each frame adds only
 //          the new segments for each symmetry copy, so cost per frame stays flat however long
-//          the stroke gets
-//   tip    the last few segments, which can still change (end taper); cleared and redrawn each frame
-// On commit the live layer already holds the right pixels, so it is copied onto base in one
-// drawImage instead of re-rasterising the whole stroke (which cost a dropped frame on long strokes).
+//          the stroke gets. While a motif is dragged, the live layer holds just that motif.
+//   tip    the last few segments of a stroke, which can still change (end taper); in stamp mode
+//          the selection ring and the scale/turn handle
+// On commit of a fine stroke the live layer already holds the right pixels, so it is copied onto
+// base in one drawImage instead of re-rasterising the whole stroke.
+//
+// Tools: 'fine' and 'vine' paint strokes; 'stamp' places, selects, moves, scales and turns motifs;
+// 'none' ignores the pointer (border and base coat tabs).
 
-import type { Piece, StrokeNode, Symmetry } from '../game/types';
+import type { MotifNode, Piece, StrokeNode, Symmetry } from '../game/types';
 import { pigmentCss } from '../content/pigments';
-import { DEFAULT_STABILIZER, finalizeStroke, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
+import { DEFAULT_STABILIZER, finalizeStroke, quantize, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
 import { drawGuides, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
-import { contains, surfaceFor, tracePaintArea, type Surface } from './surfaces';
+import { contains, surfaceFor, toPhys, tracePaintArea, type Surface } from './surfaces';
 import { newId } from '../game/types';
+import { VineGrower, vineLeaves } from './vine';
+import { drawMotif, drawSprite, drawVineLeaves, makeSprite, type Sprite } from '../motifs/draw';
+import { addNode, drawOrder, type Doc } from './graph';
+import { symmetryMatrices, applyMat } from './symmetry';
+import {
+  descendants,
+  findMotif,
+  hitTest,
+  imageOf,
+  makeMotif,
+  moveTree,
+  MOTIF_R,
+  settleNesting,
+  toOwnFrame,
+  transformTree,
+} from './motifOps';
+
+export type ToolId = 'fine' | 'vine' | 'stamp' | 'none';
 
 export interface BrushSettings {
   color: string;
   width: number;
+}
+
+export interface StampSettings {
+  motifId: string;
+  fill: string;
+  outline: 'gold' | 'none';
+  scale: number;
+}
+
+export const HANDLE_DIST = 1.1; // handle sits this many local units from the motif centre
+const HANDLE_ANGLE = Math.PI / 4; // ... at 45 degrees below right of "turned 0"
+const HANDLE_HIT = 0.06; // physical radius you can grab the handle within
+const DRAG_START = 0.006; // physical movement before a press counts as a drag
+
+interface Drag {
+  kind: 'move' | 'handle';
+  id: string;
+  copy: number;
+  start: [number, number]; // pointer, physical
+  doc0: Doc;
+  live: Doc;
+  moved: boolean;
+  sprite: Sprite | null;
 }
 
 export class PaintView {
@@ -29,22 +74,34 @@ export class PaintView {
   readonly live: HTMLCanvasElement;
   readonly tip: HTMLCanvasElement;
   onCommit: (n: StrokeNode) => void = () => {};
+  // Stamp tool edits: a pure op over the committed doc, so History records one step per gesture.
+  onDocEdit: (fn: (d: Doc) => Doc) => void = () => {};
+  onSelect: (id: string | null) => void = () => {};
 
   private piece: Piece | null = null;
   private surface: Surface = surfaceFor('plate');
   private view: View = { w: 1, h: 1, dpr: 1 };
   private sym: Symmetry = { fold: 1, mirror: false };
   private brush: BrushSettings = { color: 'gold', width: 0.009 };
+  private stamp: StampSettings = { motifId: 'rose', fill: 'rosePink', outline: 'none', scale: 1 };
+  private tool: ToolId = 'fine';
   private stabOpts: StabilizerOptions = DEFAULT_STABILIZER;
   private showGuides = true;
 
   private stab: Stabilizer | null = null;
+  private vine: VineGrower | null = null;
   private pointerId = -1;
   private rect: DOMRect | null = null;
   private drawn = 0; // segments already painted on the live layer
+  private leavesDrawn = 0;
   private justCommitted: string | null = null; // node already on the base layer via the live blit
   private raf = 0;
   private ro: ResizeObserver;
+
+  private selected: string | null = null;
+  private selCopy = 0; // which symmetry copy of the selected motif the player is handling
+  private drag: Drag | null = null;
+  private dropIds: Set<string> | null = null; // subtree just dropped; base holds everything else
 
   constructor(private host: HTMLElement) {
     host.classList.add('paint-host');
@@ -73,6 +130,7 @@ export class PaintView {
   setPiece(next: Piece) {
     const prev = this.piece;
     this.piece = next;
+    if (this.selected && !findMotif(next, this.selected)) this.select(null);
     const sameObject = prev?.objectType === next.objectType;
     if (!sameObject) {
       this.surface = surfaceFor(next.objectType);
@@ -89,8 +147,20 @@ export class PaintView {
     this.justCommitted = null;
     if (appended && last.id === blitted) return; // already on base from the live layer
     if (appended && last.kind === 'stroke') return this.drawCommitted(last);
+    if (appended && last.kind === 'motif' && !last.parentId) return this.drawCommittedMotif(last);
+    if (this.dropIds && prev!.baseColor === next.baseColor && this.drawDropped(next)) return;
+    this.dropIds = null;
     this.redraw();
+    this.drawOverlay();
     if (prev!.baseColor !== next.baseColor) this.drawGuideLayer(); // guide colour follows the base
+  }
+
+  setTool(t: ToolId) {
+    if (t === this.tool) return;
+    this.tool = t;
+    if (t !== 'stamp') this.select(null);
+    this.tip.style.cursor = t === 'stamp' ? 'pointer' : t === 'none' ? 'default' : 'crosshair';
+    this.drawOverlay();
   }
 
   setSymmetry(sym: Symmetry) {
@@ -107,8 +177,24 @@ export class PaintView {
     this.brush = b;
   }
 
+  setStamp(s: StampSettings) {
+    this.stamp = s;
+  }
+
   setStabilizer(o: StabilizerOptions) {
     this.stabOpts = o;
+  }
+
+  select(id: string | null) {
+    if (id === this.selected) return;
+    this.selected = id;
+    this.selCopy = 0;
+    this.onSelect(id);
+    this.drawOverlay();
+  }
+
+  get selection(): string | null {
+    return this.selected;
   }
 
   get viewSize(): View {
@@ -138,22 +224,47 @@ export class PaintView {
     }
     this.redraw();
     this.drawGuideLayer();
+    this.drawOverlay();
   }
 
-  private redraw() {
-    if (!this.piece) return;
-    renderPiece(this.base.getContext('2d')!, this.piece, this.view);
+  private redraw(piece = this.piece) {
+    if (!piece) return;
+    renderPiece(this.base.getContext('2d')!, piece, this.view);
   }
 
-  private drawCommitted(n: StrokeNode) {
-    const ctx = this.base.getContext('2d')!;
+  private clipped(ctx: CanvasRenderingContext2D, fn: () => void) {
     const { w, h, dpr } = this.view;
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     tracePaintArea(ctx, this.surface, w, h);
     ctx.clip();
-    drawStroke(ctx, n, this.view);
+    fn();
     ctx.restore();
+  }
+
+  private drawCommitted(n: StrokeNode) {
+    const ctx = this.base.getContext('2d')!;
+    this.clipped(ctx, () => drawStroke(ctx, n, this.view, this.surface));
+  }
+
+  private drawCommittedMotif(n: MotifNode) {
+    const ctx = this.base.getContext('2d')!;
+    this.clipped(ctx, () => drawMotif(ctx, n, this.view));
+    this.drawOverlay();
+  }
+
+  // After a drag the base layer holds the piece without the dragged subtree. If that subtree now
+  // draws last (the usual case), paint just it on top instead of redrawing the whole piece.
+  private drawDropped(next: Piece): boolean {
+    const ids = this.dropIds!;
+    this.dropIds = null;
+    const order = drawOrder(next.nodes);
+    const tail = order.slice(order.length - ids.size);
+    if (tail.length !== ids.size || !tail.every((n) => ids.has(n.id) && n.kind === 'motif')) return false;
+    const ctx = this.base.getContext('2d')!;
+    this.clipped(ctx, () => tail.forEach((n) => n.kind === 'motif' && drawMotif(ctx, n, this.view)));
+    this.drawOverlay();
+    return true;
   }
 
   private drawGuideLayer() {
@@ -163,8 +274,12 @@ export class PaintView {
       ctx.clearRect(0, 0, this.guide.width, this.guide.height);
       return;
     }
-    const light = this.piece?.baseColor === 'white' || this.piece?.baseColor === 'ochre' || this.piece?.baseColor === 'silver';
-    drawGuides(ctx, this.surface, this.sym, this.view, light ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.35)');
+    drawGuides(ctx, this.surface, this.sym, this.view, this.lightBase() ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.35)');
+  }
+
+  private lightBase() {
+    const b = this.piece?.baseColor;
+    return b === 'white' || b === 'ochre' || b === 'silver' || b === 'rosePink';
   }
 
   private toSurface(e: PointerEvent): [number, number] {
@@ -172,17 +287,22 @@ export class PaintView {
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
   }
 
+  // ---- Strokes (fine and vine) -----------------------------------------------------------------
+
   private down = (e: PointerEvent) => {
-    if (this.pointerId !== -1 || !this.piece || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (this.pointerId !== -1 || !this.piece || this.tool === 'none' || (e.pointerType === 'mouse' && e.button !== 0)) return;
     this.rect = this.tip.getBoundingClientRect();
     const [x, y] = this.toSurface(e);
+    if (this.tool === 'stamp') return this.stampDown(e, x, y);
     if (!contains(this.surface, x, y)) return;
     e.preventDefault();
     this.pointerId = e.pointerId;
     this.tip.setPointerCapture(e.pointerId);
     this.stab = new Stabilizer(this.surface, { ...this.stabOpts, realPressure: e.pointerType === 'pen' });
     this.stab.push(x, y, e.pressure, e.timeStamp);
+    this.vine = this.tool === 'vine' ? new VineGrower(this.surface, this.brush.width) : null;
     this.drawn = 0;
+    this.leavesDrawn = 0;
     for (const c of [this.live, this.tip]) {
       const ctx = c.getContext('2d')!;
       ctx.save();
@@ -195,7 +315,9 @@ export class PaintView {
   };
 
   private move = (e: PointerEvent) => {
-    if (e.pointerId !== this.pointerId || !this.stab) return;
+    if (e.pointerId !== this.pointerId) return;
+    if (this.drag) return this.stampMove(e);
+    if (!this.stab) return;
     // Coalesced events: phones batch several touch samples per frame; use all of them.
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     let added = false;
@@ -219,6 +341,12 @@ export class PaintView {
       const from = this.drawn;
       forEachCopy(live, this.sym, this.view, () => drawStrokeRange(live, pts, w, this.view, from, settled));
       this.drawn = settled;
+      // Vine: leaves sprout along the settled stem as it grows.
+      if (this.vine && this.vine.feed(pts, settled) > 0) {
+        drawVineLeaves(live, this.surface, this.liveNode(), this.view, this.leavesDrawn, this.vine.leaves);
+        live.fillStyle = live.strokeStyle;
+        this.leavesDrawn = this.vine.leaves.length;
+      }
     }
     // The rest may still thin out when the finger lifts: redraw it on the tip layer every frame.
     const tip = this.tip.getContext('2d')!;
@@ -226,13 +354,29 @@ export class PaintView {
     forEachCopy(tip, this.sym, this.view, () => drawStrokeRange(tip, pts, w, this.view, settled, n));
   };
 
+  private liveNode(): StrokeNode {
+    const sym = this.sym.fold > 1 || this.sym.mirror ? { ...this.sym } : undefined;
+    return { kind: 'stroke', id: 'live', tool: 'vine', points: [], width: this.brush.width, color: this.brush.color, sym };
+  }
+
   private up = (e: PointerEvent) => {
-    if (e.pointerId !== this.pointerId || !this.stab) return;
+    if (e.pointerId !== this.pointerId) return;
+    if (this.drag) return this.stampUp();
+    if (!this.stab) return;
     const [x, y] = this.toSurface(e);
     this.stab.end(x, y);
     const raw = this.stab.points;
-    // Finish the live layer with the tapered ending, then copy it onto base in one blit.
     const tapered = taperOut(raw);
+    const isVine = !!this.vine;
+    // Fine strokes are simplified to keep saves small. Vine stems are only rounded: their leaves
+    // are regrown from the saved points, so the saved points must be the ones the player saw grow.
+    const points = isVine ? quantize(tapered) : finalizeStroke(this.surface, raw);
+    const sym = this.sym.fold > 1 || this.sym.mirror ? { ...this.sym } : undefined;
+    const node: StrokeNode = { kind: 'stroke', id: newId('s'), tool: isVine ? 'vine' : 'fine', points, width: this.brush.width, color: this.brush.color };
+    if (sym) node.sym = sym;
+    // Finish the live layer with the tapered ending, then copy it onto base in one blit. The saved
+    // fine stroke is simplified; it differs from the blitted pixels by under a pixel, and any later
+    // full redraw (undo, reload) renders from the saved graph.
     const live = this.live.getContext('2d')!;
     const from = this.drawn;
     forEachCopy(live, this.sym, this.view, () => drawStrokeRange(live, tapered, this.brush.width, this.view, from, tapered.length));
@@ -241,31 +385,233 @@ export class PaintView {
     base.setTransform(1, 0, 0, 1, 0, 0);
     base.drawImage(this.live, 0, 0);
     base.restore();
-    // The saved stroke is simplified; it differs from the blitted pixels by under a pixel, and any
-    // later full redraw (undo, reload) renders from the saved graph.
-    const points = finalizeStroke(this.surface, raw);
-    this.endStroke();
-    const sym = this.sym.fold > 1 || this.sym.mirror ? { ...this.sym } : undefined;
-    const node: StrokeNode = { kind: 'stroke', id: newId('s'), tool: 'fine', points, width: this.brush.width, color: this.brush.color };
-    if (sym) node.sym = sym;
+    if (isVine) {
+      // Leaves on the last few points (still settling when the finger lifted) are drawn now.
+      const leaves = vineLeaves(this.surface, points, node.width);
+      if (leaves.length > this.leavesDrawn) this.clipped(base, () => drawVineLeaves(base, this.surface, node, this.view, this.leavesDrawn, leaves));
+    }
     this.justCommitted = node.id;
+    this.endStroke();
     this.onCommit(node);
   };
 
   private cancel = (e: PointerEvent) => {
-    if (e.pointerId === this.pointerId) this.endStroke();
+    if (e.pointerId !== this.pointerId) return;
+    if (this.drag) {
+      this.drag = null;
+      this.pointerId = -1;
+      this.clearLayer(this.live);
+      this.redraw();
+      this.drawOverlay();
+      return;
+    }
+    this.endStroke();
   };
 
   private endStroke() {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.stab = null;
+    this.vine = null;
     this.pointerId = -1;
     for (const c of [this.live, this.tip]) {
       const ctx = c.getContext('2d')!;
       ctx.restore();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, c.width, c.height);
+      this.clearLayer(c);
     }
+  }
+
+  private clearLayer(c: HTMLCanvasElement) {
+    const ctx = c.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, c.width, c.height);
+  }
+
+  // ---- Stamp tool ------------------------------------------------------------------------------
+
+  // Handle position (physical) for copy k of a motif.
+  handlePos(n: MotifNode, k: number): [number, number] {
+    const [cu, cv] = toPhys(this.surface, n.x, n.y);
+    const r = HANDLE_DIST * MOTIF_R * n.scale;
+    const a = n.rot + HANDLE_ANGLE;
+    const m = symmetryMatrices(n.sym)[k] ?? symmetryMatrices(undefined)[0];
+    return applyMat(m, cu + r * Math.cos(a), cv + r * Math.sin(a));
+  }
+
+  private stampDown(e: PointerEvent, x: number, y: number) {
+    const doc = this.piece!;
+    const [pu, pv] = toPhys(this.surface, x, y);
+    const sel = this.selected ? findMotif(doc, this.selected) : undefined;
+    let drag: Drag | null = null;
+    if (sel) {
+      const [hu, hv] = this.handlePos(sel, this.selCopy);
+      if (Math.hypot(pu - hu, pv - hv) <= HANDLE_HIT) drag = this.startDrag('handle', sel.id, this.selCopy, pu, pv);
+    }
+    if (!drag) {
+      const hit = hitTest(doc, this.surface, x, y);
+      if (hit) {
+        if (hit.id !== this.selected) this.select(hit.id);
+        this.selCopy = hit.copy;
+        drag = this.startDrag('move', hit.id, hit.copy, pu, pv);
+      } else if (this.selected) {
+        // First tap on empty space only lets go of the selection, so a stray tap never stamps.
+        this.select(null);
+        return;
+      } else if (contains(this.surface, x, y)) {
+        const node = makeMotif({ ...this.stamp, x, y, sym: this.sym });
+        this.onDocEdit((d) => addNode(d, node));
+        this.select(node.id);
+        drag = this.startDrag('move', node.id, 0, pu, pv);
+      }
+    }
+    if (!drag) return;
+    e.preventDefault();
+    this.pointerId = e.pointerId;
+    this.tip.setPointerCapture(e.pointerId);
+    this.drag = drag;
+    this.drawOverlay();
+  }
+
+  private startDrag(kind: Drag['kind'], id: string, copy: number, pu: number, pv: number): Drag {
+    const doc: Doc = { baseColor: this.piece!.baseColor, nodes: this.piece!.nodes };
+    return { kind, id, copy, start: [pu, pv], doc0: doc, live: doc, moved: false, sprite: null };
+  }
+
+  private stampMove(e: PointerEvent) {
+    const d = this.drag!;
+    const [x, y] = this.toSurface(e);
+    const [pu, pv] = toPhys(this.surface, x, y);
+    if (!d.moved) {
+      if (Math.hypot(pu - d.start[0], pv - d.start[1]) < DRAG_START) return;
+      d.moved = true;
+      // Base without the dragged subtree; the subtree is drawn on the live layer while it moves.
+      const tree = descendants(d.doc0, d.id);
+      tree.add(d.id);
+      this.redraw({ ...this.piece!, nodes: this.piece!.nodes.filter((n) => !tree.has(n.id)) });
+      const nodes = drawOrder(d.doc0.nodes).filter((n): n is MotifNode => n.kind === 'motif' && tree.has(n.id));
+      d.sprite = makeSprite(nodes, findMotif(d.doc0, d.id)!, this.view);
+    }
+    const node = findMotif(d.doc0, d.id)!;
+    const m = symmetryMatrices(node.sym)[d.copy];
+    if (d.kind === 'move') {
+      const [du, dv] = toOwnFrame(m, pu - d.start[0], pv - d.start[1]);
+      d.live = moveTree(d.doc0, this.surface, d.id, du, dv);
+    } else {
+      const [ou, ov] = toOwnFrame(m, pu, pv);
+      const [cu, cv] = toPhys(this.surface, node.x, node.y);
+      const dist = Math.hypot(ou - cu, ov - cv);
+      const scale = dist / (HANDLE_DIST * MOTIF_R);
+      const rot = Math.atan2(ov - cv, ou - cu) - HANDLE_ANGLE;
+      d.live = transformTree(d.doc0, this.surface, d.id, scale, rot);
+    }
+    if (!this.raf) this.raf = requestAnimationFrame(this.dragFrame);
+  }
+
+  private dragFrame = () => {
+    this.raf = 0;
+    const d = this.drag;
+    if (!d) return;
+    const live = this.live.getContext('2d')!;
+    this.clearLayer(live.canvas);
+    const now = findMotif(d.live, d.id);
+    if (d.sprite && now) this.clipped(live, () => drawSprite(live, d.sprite!, now, this.view));
+    this.drawOverlay(d.live);
+  };
+
+  private stampUp() {
+    const d = this.drag!;
+    this.drag = null;
+    this.pointerId = -1;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.clearLayer(this.live);
+    if (!d.moved) return this.drawOverlay();
+    const node = findMotif(d.doc0, d.id)!;
+    const end = findMotif(d.live, d.id)!;
+    const s = this.surface;
+    const tree = descendants(d.doc0, d.id);
+    tree.add(d.id);
+    this.dropIds = tree;
+    if (d.kind === 'move') {
+      const [u0, v0] = toPhys(s, node.x, node.y);
+      const [u1, v1] = toPhys(s, end.x, end.y);
+      const id = d.id;
+      // Dropped inside a bigger motif: it nests (gul-andar-gul). Dragged out: it comes free.
+      this.onDocEdit((doc) => settleNesting(moveTree(doc, s, id, u1 - u0, v1 - v0), s, id));
+      // Nesting may move the node into the parent's own frame: follow it to the copy the player sees.
+      this.followCopy(d.id, end);
+    } else {
+      const id = d.id;
+      this.onDocEdit((doc) => transformTree(doc, s, id, end.scale, end.rot));
+    }
+    // dropIds is used up by setPiece; if it is still set, the edit changed nothing (History kept
+    // the same doc) and the base layer still lacks the subtree.
+    if (this.dropIds) {
+      this.dropIds = null;
+      this.redraw();
+    }
+    this.drawOverlay();
+  }
+
+  // After an edit, pick the copy of the selected motif closest to where it was last seen.
+  private followCopy(id: string, seen: MotifNode) {
+    const n = this.piece && findMotif(this.piece, id);
+    if (!n) return;
+    const target = imageOf(this.surface, seen, symmetryMatrices(seen.sym)[this.selCopy] ?? [1, 0, 0, 1]);
+    let best = 0;
+    let bestD = Infinity;
+    symmetryMatrices(n.sym).forEach((m, k) => {
+      const im = imageOf(this.surface, n, m);
+      const dd = Math.hypot(im.u - target.u, im.v - target.v);
+      if (dd < bestD) {
+        bestD = dd;
+        best = k;
+      }
+    });
+    this.selCopy = best;
+  }
+
+  // Selection ring and handle on the tip layer.
+  private drawOverlay(doc: Doc | null = this.piece) {
+    if (this.stab) return; // the tip layer is busy with a stroke
+    const ctx = this.tip.getContext('2d')!;
+    this.clearLayer(this.tip);
+    if (this.tool !== 'stamp' || !this.selected || !doc) return;
+    const n = findMotif(doc, this.selected);
+    if (!n) return;
+    const { w, h, dpr } = this.view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const m = symmetryMatrices(n.sym)[this.selCopy] ?? symmetryMatrices(undefined)[0];
+    const img = imageOf(this.surface, n, m);
+    const cx = img.u * h + w / 2;
+    const cy = img.v * h + h / 2;
+    const r = MOTIF_R * n.scale * h;
+    const light = this.lightBase();
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = light ? 'rgba(40,25,15,0.8)' : 'rgba(255,248,234,0.9)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(6, r), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const [hu, hv] = this.handlePos(n, this.selCopy);
+    const hx = hu * h + w / 2;
+    const hy = hv * h + h / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hx, hy, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#c9a227';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#2a1d14';
+    ctx.stroke();
+    // A small turn arrow inside the handle.
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4.5, -Math.PI * 0.1, Math.PI * 1.2);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
 }

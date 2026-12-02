@@ -2,7 +2,8 @@
 // picture. Live strokes and committed strokes share drawStrokeRange, so the line you see while
 // painting is the line that gets saved.
 
-import type { MotifNode, BorderNode, Piece, StrokeNode, Symmetry } from '../game/types';
+import type { Piece, StrokeNode, Symmetry } from '../game/types';
+import { drawBorder, drawMotif, drawVineLeaves, GOLD_CSS } from '../motifs/draw';
 import { pigmentCss } from '../content/pigments';
 import { drawOrder } from './graph';
 import { canvasTransform, guideAngles, symmetryMatrices } from './symmetry';
@@ -15,7 +16,7 @@ export interface View {
   dpr: number;
 }
 
-const GOLD = '#c9a227';
+const GOLD = GOLD_CSS;
 
 export function renderPiece(ctx: CanvasRenderingContext2D, piece: Piece, view: View) {
   const s = surfaceFor(piece.objectType);
@@ -27,9 +28,9 @@ export function renderPiece(ctx: CanvasRenderingContext2D, piece: Piece, view: V
   tracePaintArea(ctx, s, w, h);
   ctx.clip();
   for (const n of drawOrder(piece.nodes)) {
-    if (n.kind === 'stroke') drawStroke(ctx, n, view);
-    else if (n.kind === 'motif') drawMotifPlaceholder(ctx, n, view);
-    else drawBorderPlaceholder(ctx, s, n, view);
+    if (n.kind === 'stroke') drawStroke(ctx, n, view, s);
+    else if (n.kind === 'motif') drawMotif(ctx, n, view);
+    else drawBorder(ctx, s, n, view);
   }
   ctx.restore();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -65,9 +66,10 @@ export function forEachCopy(ctx: CanvasRenderingContext2D, sym: Symmetry | undef
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
 }
 
-export function drawStroke(ctx: CanvasRenderingContext2D, n: StrokeNode, view: View) {
+export function drawStroke(ctx: CanvasRenderingContext2D, n: StrokeNode, view: View, s: Surface) {
   ctx.strokeStyle = ctx.fillStyle = pigmentCss(n.color);
   forEachCopy(ctx, n.sym, view, () => drawStrokeRange(ctx, n.points, n.width, view, 0, n.points.length));
+  if (n.tool === 'vine') drawVineLeaves(ctx, s, n, view);
 }
 
 // Segment model (n points, n segments): seg 0 = p0 -> mid(0,1); seg i = mid(i-1,i) -> mid(i,i+1)
@@ -123,27 +125,6 @@ export function drawStrokeRange(
     }
   }
   if (open) ctx.stroke();
-}
-
-// M1 placeholders so any scene graph renders. Real motif and border generators arrive in M2.
-function drawMotifPlaceholder(ctx: CanvasRenderingContext2D, n: MotifNode, view: View) {
-  ctx.beginPath();
-  ctx.arc(n.x * view.w, n.y * view.h, 0.04 * n.scale * view.h, 0, Math.PI * 2);
-  ctx.fillStyle = pigmentCss(n.fill);
-  ctx.fill();
-  if (n.outline === 'gold') {
-    ctx.lineWidth = Math.max(1, view.h * 0.004);
-    ctx.strokeStyle = GOLD;
-    ctx.stroke();
-  }
-}
-
-function drawBorderPlaceholder(ctx: CanvasRenderingContext2D, s: Surface, n: BorderNode, view: View) {
-  const [a, b] = n.band;
-  ctx.lineWidth = Math.max(1, Math.abs(b - a) * view.h);
-  ctx.strokeStyle = pigmentCss(n.color);
-  traceOutline(ctx, s, view.w, view.h, ((a + b) / 2) * view.h);
-  ctx.stroke();
 }
 
 // Faint symmetry axes so the player can see the mirror lines and sectors.

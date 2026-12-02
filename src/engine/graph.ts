@@ -35,9 +35,43 @@ export function clearNodes(d: Doc): Doc {
   return d.nodes.length === 0 ? d : { ...d, nodes: [] };
 }
 
-// Draw order: borders sit under motifs and strokes; otherwise keep insertion order.
+// Draw order: borders sit under motifs and strokes; otherwise keep insertion order, except that a
+// nested motif always draws right after its parent's subtree begins (on top of the parent), even
+// if it was placed before the parent. Children whose parent is missing draw as roots.
 export function drawOrder(nodes: readonly SceneNode[]): SceneNode[] {
-  return [...nodes.filter((n) => n.kind === 'border'), ...nodes.filter((n) => n.kind !== 'border')];
+  const out: SceneNode[] = nodes.filter((n) => n.kind === 'border');
+  const rest = nodes.filter((n) => n.kind !== 'border');
+  const ids = new Set(rest.map((n) => n.id));
+  const kids = new Map<string, SceneNode[]>();
+  const roots: SceneNode[] = [];
+  for (const n of rest) {
+    const pid = n.kind === 'motif' ? n.parentId : undefined;
+    if (pid && pid !== n.id && ids.has(pid)) {
+      const list = kids.get(pid) ?? [];
+      list.push(n);
+      kids.set(pid, list);
+    } else roots.push(n);
+  }
+  const seen = new Set<string>();
+  const visit = (n: SceneNode) => {
+    if (seen.has(n.id)) return;
+    seen.add(n.id);
+    out.push(n);
+    for (const c of kids.get(n.id) ?? []) visit(c);
+  };
+  roots.forEach(visit);
+  // A parent cycle (only from a corrupted save) leaves nodes unvisited: draw them anyway.
+  for (const n of rest) if (!seen.has(n.id)) visit(n);
+  return out;
+}
+
+// Replace one node by id (same position in the list). Returns the same doc if nothing changed.
+export function replaceNode(d: Doc, next: SceneNode): Doc {
+  const i = d.nodes.findIndex((n) => n.id === next.id);
+  if (i < 0 || d.nodes[i] === next) return d;
+  const nodes = d.nodes.slice();
+  nodes[i] = next;
+  return { ...d, nodes };
 }
 
 export function nodeCount(d: Doc, kind?: SceneNode['kind']): number {
