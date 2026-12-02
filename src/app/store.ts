@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../save/schema';
 
-export type SceneId = 'workshop' | 'paint' | 'shelf' | 'gallery';
+export type SceneId = 'workshop' | 'paint' | 'finish' | 'showcase' | 'shelf' | 'gallery';
 
 export interface Store<S> {
   get(): S;
@@ -41,4 +41,5 @@ export interface AppState {
   scene: SceneId;
   profile: Profile | null;
   notice?: string;
+  showcaseId?: string; // piece shown in the showcase scene (M3)
 }

@@ -19,7 +19,9 @@ export interface Surface {
   cornerRadius: number; // physical units, rect only
 }
 
-export const SURFACES: Record<'plate' | 'boxLid', Surface> = {
+export type PaintableType = 'plate' | 'boxLid' | 'bauble' | 'vaseBand';
+
+export const SURFACES: Record<PaintableType, Surface> = {
   plate: {
     id: 'plate',
     label: 'Plate',
@@ -40,11 +42,33 @@ export const SURFACES: Record<'plate' | 'boxLid', Surface> = {
     inset: 0.03,
     cornerRadius: 0.04,
   },
+  // M3. A bauble is painted as a disc and wrapped onto both faces of a ball in the 3D reveal.
+  bauble: {
+    id: 'bauble',
+    label: 'Bauble',
+    aspect: 1,
+    shape: 'circle',
+    folds: [1, 4, 6, 8, 12],
+    defaultSym: { fold: 8, mirror: true },
+    inset: 0.03,
+    cornerRadius: 0,
+  },
+  // M3. The painted band of a vase: one panel, repeated three times round the belly in 3D.
+  vaseBand: {
+    id: 'vaseBand',
+    label: 'Vase band',
+    aspect: 2.4,
+    shape: 'rect',
+    folds: [1, 2],
+    defaultSym: { fold: 1, mirror: true },
+    inset: 0.035,
+    cornerRadius: 0.02,
+  },
 };
 
 export function surfaceFor(t: ObjectType): Surface {
-  if (t === 'plate' || t === 'boxLid') return SURFACES[t];
-  // Later objects arrive in M3 and M4; until then they paint like a plate.
+  if (t in SURFACES) return SURFACES[t as PaintableType];
+  // The kalamdan arrives later (Hamadan unlock); until then it paints like a plate.
   return SURFACES.plate;
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { go, repo, updateProfile } from '../runtime';
+import { go, repo, showcase, updateProfile } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
-import { renderPiece } from '../../engine/render';
+import { renderFinished } from '../../engine/finish';
 import { surfaceFor } from '../../engine/surfaces';
 
 export function Shelf({ profile }: { profile: Profile }) {
@@ -24,12 +24,15 @@ export function Shelf({ profile }: { profile: Profile }) {
     <section class="scene shelf">
       <button class="back" onClick={() => go('workshop')}>Back</button>
       <h2>Workshop shelf</h2>
+      {!!pieces?.length && <p class="sub">Tap a piece to see it on the turntable.</p>}
       {pieces === null && <p>Loading...</p>}
       {pieces?.length === 0 && <p class="sub">Nothing yet. Every piece you finish will rest here.</p>}
       <ul class="grid">
         {pieces?.map((p) => (
           <li key={p.id}>
-            <Thumb piece={p} />
+            <button class="thumb-btn" onClick={() => showcase(p.id)} aria-label="Show this piece on the turntable" data-testid="shelf-piece">
+              <Thumb piece={p} />
+            </button>
             <small>{new Date(p.createdAt).toLocaleDateString()}</small>
             <button class="link" onClick={() => void remove(p.id)}>Remove</button>
           </li>
@@ -48,7 +51,7 @@ export function Thumb({ piece, width = 120 }: { piece: Piece; width?: number }) 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = width * dpr;
     c.height = h * dpr;
-    renderPiece(c.getContext('2d')!, piece, { w: width, h, dpr });
+    renderFinished(c.getContext('2d')!, piece, { w: width, h, dpr });
   }, [piece, width]);
   return <canvas ref={ref} class="thumb" style={{ width: `${width}px`, height: `${h}px` }} aria-label="Finished piece" />;
 }

@@ -1,38 +1,40 @@
 # Naqash STATE
 
-Updated: 2026-12-02 07:50 UTC | Commit: dd10626 (M2) | Source: /state refresh in Paper Mache Game Project chat (M2 close)
+Updated: 2026-12-02 UTC | Commit: M3_COMMIT (M3) | Source: /state refresh in Paper Mache Game Project chat (M3 build)
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
 Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monetisation, selling real items, AI image generation in game.
 
 ## Current status
-M2 is done (real phone checks pending, see below).
-- Code: https://github.com/Wamikmk/naqash, branch main, commit dd10626 "M2: motif library and tools". GitHub Actions CI passed (run 46835528360).
-- Deployed to production: https://naqash-game.netlify.app, Netlify deploy 6b0fcd1eb5781e7cd56fdba5, state ready, published 2026-12-02 07:47 UTC, built by Netlify from the repo source. Debug gallery: https://naqash-game.netlify.app/#gallery (also a link at the bottom of the workshop screen).
-- Live page not opened from chat (the cloud proxy blocks netlify.app). The same commit was verified locally before deploy.
-- What M2 added:
-  - 12 motifs (chinar, rose, iris, tulip, apple blossom, badam, sarav, zambuk, vine, bulbul, kingfisher, arabesque) and 3 borders (leaf chain, dot and petal, scroll), all original parametric vectors in src/motifs. One fill pigment per motif; shade, tint, line, leaf and heart colours are derived from it.
-  - Paint tabs: Brush (Fine or Vine), Motifs, Border, Base coat.
-  - Motifs tab (stamp tool): tap to place (uses the current symmetry), drag to move, drag the gold handle to turn and resize, drop a smaller motif onto a bigger one to nest it, "Put X inside", "Take out", Flip, Gold edge, Delete (with nested children), colour swatches recolour the selected motif. Delete/Backspace and Escape on desktop. First tap on empty space only deselects.
-  - Border tab: up to 3 borders stacked inward from the rim; recolour or remove each.
-  - Vine brush: leaves sprout on alternate sides as the stem is drawn; leaves are regrown from the saved stem, never stored.
-- Verified on commit dd10626 contents (local, in the M2 chat):
-  - `npm test`: 140 tests pass (64 from M0 and M1 plus 76 new: SVG-path snapshot of every motif and border, motif bounds, border tile seams, band path geometry, vine growth incremental = batch, motif render call counts per symmetry copy, gold edge, flip, move/turn/scale with children, nesting incl. dropping onto a rotated copy, cycle refusal, cascade delete, hit test across copies, save v2 to v3 migration).
-  - `npm run build`: passes; JS 29.3 KB gzipped (budget 250 KB).
-  - Browser smoke test (headless Chrome against vite preview, scripts not in repo): 15 checks pass 3 runs in a row, no page errors. Covers stamp with 6-fold + mirror, drag move, handle scale and turn, deselect tap, drag-drop nesting (parentId and shared sym), parent move carries child, undo, gold edge and flip, delete with child and undo, 3 borders stacked and the 4th refused, vine stroke saved, reload restores the identical scene graph, finish to shelf.
-  - Gallery screenshot reviewed by eye: all 12 motifs and 3 borders read clearly on plate and box lid.
-  - Performance proxy (phone viewport 390x844, dpr 2, headless Chrome with software raster): unthrottled, dragging a 24-copy motif p95 frame 16.7 ms (1 of 446 frames over 25 ms), vine drawing 0 frames over 25 ms, undo full redraw of a piece with 3 borders and 2 24-copy motifs 20 to 36 ms. With CPU slowed 4x: vine drawing still 0 slow frames (commit is a blit), but motif drag p95 67 ms and full redraws 73 to 160 ms. Drag JS work is only 1 ms p50; the cost is rasterising, which headless Chrome does in software. A real phone uses a GPU canvas, so this is pessimistic, but it is UNVERIFIED.
-  - 60 fps on a REAL phone: UNKNOWN for both M1 painting and M2 motif dragging.
-- Netlify repo link: NOT active. Every module must deploy manually with the deploy-site command until the repo is linked.
+M3 is built and verified locally. The playtest gate is OPEN: no later module until it is logged.
+- Code: https://github.com/Wamikmk/naqash, branch main, commit M3_COMMIT "M3: finish and reveal".
+- Deploy: M3_DEPLOY
+- Human checks from M1 and M2 reported done by the human at the start of the M3 chat ("Chks done"): real phone painting and motif drag, gallery review. No problems were reported. Details not recorded; add any stutter or motif notes to Gotchas if seen.
+- What M3 added:
+  - Finish scene after "Finish piece": steps Gold, Varnish, Polish, Reveal. The draft stays the draft (profile.draftId) until Reveal; "Back to painting" resets finish to 0 and returns to the editor.
+  - Gold: one tap "Gild every motif" sets outline gold on every motif; the line travels motif by motif in draw order with a sparkle at every symmetry copy. "Remove gold" undoes it.
+  - Varnish: spread by finger (soft palm-sized dabs). Coverage grid (24 rows) over the paintable face. Next unlocks at 50 percent; at 90 percent the rest fills in by itself and the step ends. Stored as finish.varnish (1, or the coverage rounded to 2 decimals if the player stopped early). Look: amber film (multiply) plus a gloss band.
+  - Polish: rub with the mohra (an agate stone drawn under the finger); sparkles trail the stone; gloss sharpens and a window glint grows with coverage. About 4 to 5 rubs over a spot polish it fully. Next at 40 percent, auto finish at 90 percent with a burst of glints. Stored as finish.polish.
+  - Reveal: Three.js turntable (lazy chunk) for plate (standing, leaning back), box (lid on top, gold seam lines on the sides), bauble (disc wrapped on both faces, gold cap and loop), vase (lathe vase, band panel repeated 3 times round the belly). Clear coat = varnish, smoother with polish; gold and silver paint read as metal. Auto spin (off with reduced motion), drag to turn with momentum. Falls back to the flat picture without WebGL.
+  - Save picture: PNG of the finished piece (object 1200 px tall) on warm paper with a soft shadow and a small dated line; Share button where the phone can share files.
+  - Shelf thumbnails show the finished look; tapping one opens it on the turntable.
+  - New paintable objects: bauble (disc, folds 1 4 6 8 12, default 8-fold + mirror) and vase band (panel, aspect 2.4, folds 1 2, mirror). The Paint picker shows all four objects until M6.
+- Verified locally on the M3 code:
+  - `npm test`: 157 tests pass (140 from M0 to M2 plus 17 new: gold pass, no empty undo step, gold order, coverage grid on plate, lid and vase, no gaps on fast swipes, polish needs repeated rubs, settle, unvarnished render identical to plain render, varnish and gloss draw calls, seeded glints, new surfaces, finished piece save round trip).
+  - `npm run build`: passes. Initial JS 36.1 KB gzipped (budget 250 KB); Three.js chunk 138 KB gzipped, loaded only for the reveal.
+  - Browser smoke test (headless Chrome with SwiftShader WebGL, phone viewport 390x844 dpr 2, vite preview, script not in repo): 39 checks pass, 2 runs in a row, no page errors. All four objects: paint, gild (saved), varnish (full, and partial at 53 percent on the box), polish to auto finish, turntable ready (0.4 to 1.2 s), finish values saved, shelf and coins updated, draft cleared, PNG download valid. Also: back to painting keeps the draft, shelf shows 4, shelf piece opens on the turntable and turns by drag, reload keeps everything.
+  - Screenshots reviewed by eye: gold pass, half-spread varnish, polish with stone and sparkles, all four 3D reveals, all four exported pictures. Fixed after review: box was cut off (camera moved back); bauble rim smeared into stripes (equidistant mapping).
+  - NOT verified: turntable frame rate and the varnish and polish feel on a real phone.
+- Netlify repo link: NOT active unless the human linked it. Deploy with the deploy-site command.
 
 Module tracker (update on every module close):
 | ID | Module | Status |
 |---|---|---|
 | M0 | Foundation and deploy | done 2026-12-02 |
-| M1 | Paint engine core | done 2026-12-02 (real phone 60 fps check pending) |
-| M2 | Motif library and tools | done 2026-12-02 (real phone drag check and motif review pending) |
-| M3 | Finish and reveal + playtest gate | not started |
+| M1 | Paint engine core | done 2026-12-02 (phone check reported done) |
+| M2 | Motif library and tools | done 2026-12-02 (phone and gallery checks reported done) |
+| M3 | Finish and reveal + playtest gate | built 2026-12-02; playtest gate open |
 | M4 | Sakhtsazi | not started |
 | M5 | Orders and Ustad's Eye | not started |
 | M6 | Progression | not started |
@@ -42,11 +44,10 @@ Module tracker (update on every module close):
 | M10 | Launch | not started |
 
 ## Next step
-1. Human: on a mid-range Android phone open https://naqash-game.netlify.app. (a) Brush: paint with 12-fold + mirror and the broad brush. (b) Motifs: set 12-fold + mirror, place a rose, drag it around and turn it with the gold handle. Note any stutter in Gotchas or a fresh chat.
-2. Human: open https://naqash-game.netlify.app/#gallery and look at every motif and border. Note any that look wrong or not Kashmiri. Share the gallery with the Kashmiri reviewer if one is found (Open questions).
-3. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main) so pushes deploy by themselves.
-4. Open a fresh chat in this Project and send: "Read STATE.md and SPEC.md, build module M3." That chat attaches Wamikmk/naqash with push access (approve it when asked), builds M3 per SPEC.md section 5 (gold outline pass, varnish, mohra polish, 3D turntable, PNG export), and asks before commit, push and deploy. M3 ends with the playtest gate: one kid and one adult, 10 minutes each, notes logged here before any later module.
-5. Story: STORY.md is design only. No story code before the M3 playtest.
+1. Human: on a phone open the live site. Paint a plate, tap Finish piece, run Gold, Varnish, Polish, Reveal. Check: does spreading and rubbing feel good, does the turntable turn smoothly, does Save picture land in the photos or downloads. Try the bauble and the vase band once. Note problems in Gotchas or a fresh chat.
+2. Human: run the PLAYTEST GATE (SPEC section 5, M3). One kid about 10 and one adult, 10 minutes each, on a phone or tablet, no help unless stuck. Note for each: did they finish a piece unaided, time to first finished piece, what they tried that did not work, where they got stuck or bored, favourite moment, did they ask to make another, did they show it to anyone. Paste the notes into a fresh chat in this Project with "Log the M3 playtest in STATE.md".
+3. After the notes are logged, decide the next module from them: M4 (Sakhtsazi) or M5 (Orders and Ustad's Eye), or a fix pass if painting or finishing feels bad. No game system and no story code before the playtest notes are in STATE.md.
+4. Optional, human: link the repo in Netlify (project naqash-game > Project configuration > Build and deploy > Link repository > Wamikmk/naqash, branch main).
 
 ## Decisions
 - 2026-12-02 Core concept is a cozy creative toy plus gentle commissions plus a discovery codex plus Silk Road progression. Reason: a pure sandbox lacks goals for adults, time pressure kills detail work, a quiz teaches facts not feel. SETTLED.
@@ -78,6 +79,12 @@ Module tracker (update on every module close):
 - 2026-12-02 (M2) Until M6, the Motifs tray shows all 12 motifs (profile.unlocked.motifs is not applied yet), so the M3 playtest gets the full toy. Pigment unlocks still apply. Picking a motif switches the colour to its default pigment when that pigment is unlocked. M6 filters the tray by unlocks. SETTLED.
 - 2026-12-02 (M2) Stamps are placed without a gold edge; gold is a per-motif toggle now and a one-tap pass in M3. Reason: keeps M3's gold outline pass meaningful. Revisit after the playtest.
 - 2026-12-02 (M2) View settings (tool, brush, stamp, symmetry) sync from Preact to PaintView with layout effects, not plain effects. Reason: a plain effect runs a frame late, so a quick tap after picking a motif or tool used the old one (found by the smoke test). SETTLED.
+- 2026-12-02 (M3) The finish is its own scene after Paint: Gold, Varnish, Polish, Reveal. The piece stays the draft until Reveal puts it on the shelf (+5 coins moved there from Paint). "Back to painting" resets finish to 0. Reason: leaving half way loses nothing, and a finished piece always has a real finish. SETTLED.
+- 2026-12-02 (M3) Gold pass = one tap that sets outline gold on every motif (graph data, so graders read it). Hand-drawn gold outline for the Ustad bonus is left to M5 and M7. SETTLED.
+- 2026-12-02 (M3) Varnish and polish are stored only as the two numbers in piece.finish; the spread mask and rub marks are live only. The finished look (amber multiply film, gloss band, window glint, seeded glints when polish >= 0.5) is a pure function of the piece, used by shelf thumbnails, export and the 3D texture. Steps auto complete at 90 percent coverage (snap to 1); Next unlocks at 50 percent (varnish) and 40 percent (polish). No piece shape change, so no save version bump. SETTLED.
+- 2026-12-02 (M3) Bauble and vase band become paintable surfaces now (the 3D reveal needs them). Bauble: a disc wrapped on both faces of a ball with an equidistant mapping. Vase band: one 2.4 wide panel repeated 3 times round a lathe vase. Until M6 the picker shows plate, box lid, bauble and vase band whatever profile.unlocked.objects says (same as the motif tray). Kalamdan stays for Hamadan. SETTLED.
+- 2026-12-02 (M3) 3D look: Neutral tone mapping, RoomEnvironment reflections, MeshPhysical clear coat = varnish, clear coat roughness falls with polish. Gold and silver paint read as metal through a metalness map made from pixels close to those pigments. Visual only; no game rule reads pixels. SETTLED.
+- 2026-12-02 (M3) PNG export renders from the scene graph at 1200 px object height on paper, independent of screen size. SETTLED.
 
 ## Gotchas
 [Append-only, dated.]
@@ -99,12 +106,18 @@ Module tracker (update on every module close):
 - 2026-12-02 (M2) Vitest writes new snapshot files on a local run; CI fails on a missing snapshot. Run `npx vitest run -u` only after checking a motif change in the gallery, and commit the updated .snap file.
 - 2026-12-02 (M2) Headless Chrome rasterises in software, so CPU-throttled frame numbers for heavy fills are far worse than a GPU phone. Treat them as a lower bound; only a real phone settles the 60 fps budget.
 
+- 2026-12-02 (M3) Headless Chrome needs --use-angle=swiftshader --enable-unsafe-swiftshader for the Three.js turntable to render in smoke tests.
+- 2026-12-02 (M3) Smoke tests that place two motifs in a row must tap twice for the second: the first tap on empty space only deselects (M2 rule).
+- 2026-12-02 (M3) A DataTexture does not follow a CanvasTexture's flipY; the metalness map rows are written bottom up by hand to line up with the painted texture.
+
 ## Open questions
 - Final game title: Naqash or Gul-Andar-Gul or other.
 - Who reviews motif authenticity and the story's names and terms (a Kashmiri artisan or viewer) and when. The motif gallery (#gallery) is now ready to show them; story review before M5 ships.
 - Motif transliterations: only chinar, gulab, lala, badam, sarav, zambuk and bulbul carry local names; iris, apple blossom, kingfisher, vine and arabesque stay English until the reviewer gives the right Kashmiri or Persian names.
 - Story: Grandpa and Haleema as illustrated portraits, or only hands, objects and handwriting (decide in M6). Player name on the ending card: typed name or "Shagird" option.
-- Who are the M3 playtesters (one kid about 10, one adult).
+- Who are the M3 playtesters (one kid about 10, one adult). Gate is open now.
+- Should the Ustad mode get a hand-drawn gold outline in the Finish scene (bonus in grading)? Decide in M5 or M7.
+- Should varnish and polish be skippable after the first few pieces (like Sakhtsazi after mastery)? Decide after the playtest.
 - Should the deploy for each module go to a Netlify draft (preview URL) first, with production only after the human checks it? Needs a way to run a draft deploy from chat (the deploy-site command always published to production in M0, M1 and M2).
 - If a real phone stutters when dragging 24-copy motifs or on undo with many motifs: cache static layers (body and borders) on their own canvas, or rasterise motifs as sprites on the base too. Decide after the phone check.
 
@@ -122,4 +135,4 @@ npm run dev
 Debug gallery: npm run dev, then open http://localhost:5173/#gallery
 
 ## Architecture
-Stack: Vite 8 + TypeScript 7 + Preact 11 + idb-keyval + Vitest 5 + Canvas 2D (Three.js lazy from M3), Netlify static | Files: src/main.tsx: entry; src/app/runtime.ts: store, repo, autosave, boot (#gallery starts in the gallery); src/app/store.ts: observable store, scenes workshop, paint, shelf, gallery; src/app/scenes/Workshop.tsx (continue or start a piece, mode, backup, gallery link), Paint.tsx (object and base picker, then editor: tabs Brush [fine or vine, colour, size, symmetry], Motifs [tray, selected-motif actions, colour, symmetry], Border [add, recolour, remove], Base coat; undo/redo, clear, finish, two-tap discard), Shelf.tsx (graph-rendered thumbnails, Thumb component), Gallery.tsx (every motif, border, sample compositions); src/engine/surfaces.ts: plate and box lid, physical coords, paint area; symmetry.ts: dihedral matrices, point and canvas transforms, guides; brush.ts: stabilizer, pressure, taper, simplify; graph.ts: pure Doc ops, nesting-aware drawOrder, replaceNode; motifOps.ts: place, moveTree, transformTree, removeTree, setParent, settleNesting, placeInside, hitTest, imageOf; band.ts: border band paths, tile placement, nextBand; vine.ts: VineGrower leaf placement; history.ts: 50-step undo; render.ts: scene graph to canvas; paintView.ts: layered canvases, pointer input, tools fine/vine/stamp/none, drag sprite, selection overlay; src/motifs/geom.ts: command-list shapes, Path2D cache; colors.ts: colour roles; flowers.ts, leaves.ts, birds.ts, patterns.ts: motif generators; borders.ts: border tiles; registry.ts: MOTIFS with names, meanings, categories; draw.ts: motif, border, vine leaf and sprite drawing; src/content/pigments.ts: 9 pigments; src/game/types.ts: Piece and scene graph types; src/save/schema.ts: Profile v3, migrations; src/save/repo.ts: SaveRepo; src/save/autosave.ts; tests/unit/*.test.ts (+ __snapshots__, fakeCtx.ts) | Flow: Workshop -> Paint picker creates draft piece (profile.draftId) -> PaintView commits a StrokeNode or a Doc op (stamp tool) -> History push -> PaintView.setPiece (fast paths: appended stroke, appended motif, dropped subtree on top) -> draft autosave -> Finish saves piece, adds to shelf, clears draftId
+Stack: Vite 8 + TypeScript 7 + Preact 11 + idb-keyval + Vitest 5 + Canvas 2D + Three.js 0.187 (lazy chunk, showcase only), Netlify static | Files: src/main.tsx: entry; src/app/runtime.ts: store, repo, autosave, boot (#gallery starts in the gallery); src/app/store.ts: observable store, scenes workshop, paint, finish, showcase, shelf, gallery; src/app/scenes/Workshop.tsx (continue or start a piece, mode, backup, gallery link), Paint.tsx (object and base picker, then editor: tabs Brush [fine or vine, colour, size, symmetry], Motifs [tray, selected-motif actions, colour, symmetry], Border [add, recolour, remove], Base coat; undo/redo, clear, finish, two-tap discard), Finish.tsx (Gold, Varnish, Polish, Reveal steps), Showcase.tsx (ShowcaseView: turntable, Save picture, Share; Showcase scene for shelf pieces), Shelf.tsx (finished-look thumbnails, tap to showcase, Thumb component), Gallery.tsx (every motif, border, sample compositions); src/engine/surfaces.ts: plate, box lid, bauble, vase band; physical coords, paint area; symmetry.ts: dihedral matrices, point and canvas transforms, guides; brush.ts: stabilizer, pressure, taper, simplify; graph.ts: pure Doc ops, nesting-aware drawOrder, replaceNode; motifOps.ts: place, moveTree, transformTree, removeTree, setParent, settleNesting, placeInside, hitTest, imageOf; band.ts: border band paths, tile placement, nextBand; vine.ts: VineGrower leaf placement; history.ts: 50-step undo; render.ts: scene graph to canvas; finish.ts: gold pass ops, CoverageGrid, varnish film, gloss, glints, renderFinished; finishView.ts: finish canvases, varnish spreading, mohra rubbing, sparkles, gold sweep; src/showcase/turntable.ts: Three.js models and turntable (lazy); src/showcase/exportPng.ts: PNG export and share; paintView.ts: layered canvases, pointer input, tools fine/vine/stamp/none, drag sprite, selection overlay; src/motifs/geom.ts: command-list shapes, Path2D cache; colors.ts: colour roles; flowers.ts, leaves.ts, birds.ts, patterns.ts: motif generators; borders.ts: border tiles; registry.ts: MOTIFS with names, meanings, categories; draw.ts: motif, border, vine leaf and sprite drawing; src/content/pigments.ts: 9 pigments; src/game/types.ts: Piece and scene graph types; src/save/schema.ts: Profile v3, migrations; src/save/repo.ts: SaveRepo; src/save/autosave.ts; tests/unit/*.test.ts (+ __snapshots__, fakeCtx.ts) | Flow: Workshop -> Paint picker creates draft piece (profile.draftId) -> PaintView commits a StrokeNode or a Doc op (stamp tool) -> History push -> PaintView.setPiece (fast paths: appended stroke, appended motif, dropped subtree on top) -> draft autosave -> Finish piece goes to the Finish scene -> gold (graph), varnish and polish (piece.finish) -> Reveal saves piece, adds to shelf, clears draftId, +5 coins, shows the turntable

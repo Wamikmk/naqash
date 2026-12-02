@@ -27,6 +27,10 @@ export function go(scene: SceneId) {
   app.set((s) => ({ ...s, scene }));
 }
 
+export function showcase(pieceId: string) {
+  app.set((s) => ({ ...s, scene: 'showcase', showcaseId: pieceId }));
+}
+
 export function notify(notice: string) {
   app.set((s) => ({ ...s, notice }));
 }

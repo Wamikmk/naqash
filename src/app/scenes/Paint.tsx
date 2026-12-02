@@ -3,11 +3,11 @@
 // The canvas is driven imperatively by PaintView; Preact only renders the toolbars.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { go, repo, updateProfile, notify } from '../runtime';
+import { go, repo, updateProfile } from '../runtime';
 import type { Profile } from '../../save/schema';
-import { newId, type ObjectType, type Piece, type StrokeNode, type Symmetry } from '../../game/types';
+import { newId, type Piece, type StrokeNode, type Symmetry } from '../../game/types';
 import { PIGMENTS } from '../../content/pigments';
-import { SURFACES, surfaceFor } from '../../engine/surfaces';
+import { SURFACES, surfaceFor, type PaintableType } from '../../engine/surfaces';
 import { PaintView, type ToolId } from '../../engine/paintView';
 import { History } from '../../engine/history';
 import { addNode, clearNodes, docOf, removeNode, replaceNode, setBase, withDoc, type Doc } from '../../engine/graph';
@@ -22,7 +22,9 @@ import { galleryPiece } from './Gallery';
 import { Thumb } from './Shelf';
 import { createAutosave, flushOnHide } from '../../save/autosave';
 
-const PAINTABLE: ObjectType[] = ['plate', 'boxLid'];
+// Until M6 applies object unlocks, every paintable object is offered (as the full motif tray is),
+// so the M3 playtest gets the whole toy. The kalamdan stays for its Hamadan chapter.
+const PAINTABLE: PaintableType[] = ['plate', 'boxLid', 'bauble', 'vaseBand'];
 
 export function Paint({ profile }: { profile: Profile }) {
   const [draft, setDraft] = useState<Piece | null | undefined>(undefined); // undefined = loading
@@ -41,8 +43,8 @@ export function Paint({ profile }: { profile: Profile }) {
 }
 
 function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) => void }) {
-  const objects = PAINTABLE.filter((o) => profile.unlocked.objects.includes(o));
-  const [obj, setObj] = useState<ObjectType>(objects[0] ?? 'plate');
+  const objects = PAINTABLE;
+  const [obj, setObj] = useState<PaintableType>('plate');
   const bases = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id) && p.id !== 'gold');
   const [base, setBaseColor] = useState(bases.find((b) => b.id === 'vermilion')?.id ?? bases[0].id);
 
@@ -71,7 +73,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
       <div class="choice-row" role="radiogroup" aria-label="Object">
         {objects.map((o) => (
           <button key={o} role="radio" aria-checked={o === obj} class={o === obj ? 'chip on' : 'chip'} onClick={() => setObj(o)}>
-            {SURFACES[o as 'plate' | 'boxLid'].label}
+            {SURFACES[o].label}
           </button>
         ))}
       </div>
@@ -157,13 +159,12 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   useLayoutEffect(() => view.current?.setSymmetry(sym), [sym]);
   useLayoutEffect(() => view.current?.setGuides(guides), [guides]);
 
+  // Painting is done: on to the finishing bench (gold, varnish, polish, reveal). The piece stays
+  // the draft until the reveal puts it on the shelf.
   async function finish() {
     await saver.current.flush();
-    const done = { ...piece.current, updatedAt: Date.now() };
-    await repo.savePiece(done);
-    updateProfile((p) => ({ ...p, draftId: undefined, shelf: [...p.shelf, done.id], coins: p.coins + 5 }));
-    notify('Placed on the shelf. +5 coins');
-    go('shelf');
+    await repo.savePiece({ ...piece.current, finish: { varnish: 0, polish: 0 }, updatedAt: Date.now() });
+    go('finish');
   }
 
   async function discard() {
@@ -331,7 +332,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
 
       <div class="footer">
         <button onClick={() => edit(clearNodes)} disabled={strokes === 0}>Clear</button>
-        <button class="primary" onClick={() => void finish()}>Finish piece</button>
+        <button class="primary" onClick={() => void finish()} data-testid="finish">Finish piece</button>
       </div>
       <button class="link" onClick={() => void discard()}>
         {confirmDiscard ? 'Tap again to throw this piece away' : 'Discard this piece'}

@@ -8,7 +8,7 @@ export function fakeCtx() {
       return (...args: number[]) => {
         calls.push(k);
         if (k === 'setTransform') transforms.push(args);
-        if (k === 'createRadialGradient') return { addColorStop() {} };
+        if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop() {} };
         return undefined;
       };
     },

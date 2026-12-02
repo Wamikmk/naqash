@@ -1,0 +1,237 @@
+// Finish scene (M3): gold outline pass, varnish, mohra polish, then the 3D reveal.
+// SPEC 3.1 step 4. The draft stays the draft (profile.draftId) until the reveal, so leaving
+// half way loses nothing: "Continue your piece" brings the player back to painting.
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { go, repo, updateProfile } from '../runtime';
+import type { Profile } from '../../save/schema';
+import type { Piece } from '../../game/types';
+import { FinishView } from '../../engine/finishView';
+import { docOf, withDoc } from '../../engine/graph';
+import {
+  allGold,
+  goldSequence,
+  motifCount,
+  POLISH_AUTO,
+  POLISH_MIN,
+  setAllGold,
+  settle,
+  VARNISH_AUTO,
+  VARNISH_MIN,
+} from '../../engine/finish';
+import { surfaceFor } from '../../engine/surfaces';
+import { ShowcaseView } from './Showcase';
+
+type Step = 'gold' | 'varnish' | 'polish' | 'reveal';
+const STEPS: { id: Step; label: string }[] = [
+  { id: 'gold', label: 'Gold' },
+  { id: 'varnish', label: 'Varnish' },
+  { id: 'polish', label: 'Polish' },
+  { id: 'reveal', label: 'Reveal' },
+];
+
+export const FINISH_COINS = 5;
+
+export function Finish({ profile }: { profile: Profile }) {
+  const [piece, setPiece] = useState<Piece | null | undefined>(undefined);
+  useEffect(() => {
+    const id = profile.draftId;
+    if (!id) return setPiece(null);
+    void repo.loadPiece(id).then((p) => setPiece(p ?? null));
+  }, []);
+  if (piece === undefined) return <section class="scene"><p>Bringing your piece to the bench...</p></section>;
+  if (piece === null) {
+    return (
+      <section class="scene">
+        <p class="sub">There is no piece waiting to be finished.</p>
+        <button onClick={() => go('workshop')}>Back to the workshop</button>
+      </section>
+    );
+  }
+  return <Bench profile={profile} initial={piece} />;
+}
+
+function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
+  const reduced = profile.settings.reducedMotion;
+  const host = useRef<HTMLDivElement>(null);
+  const view = useRef<FinishView | null>(null);
+  const piece = useRef<Piece>({ ...initial, finish: { varnish: 0, polish: 0 } });
+  const [step, setStep] = useState<Step>('gold');
+  const [progress, setProgress] = useState(0);
+  const [gilding, setGilding] = useState(false);
+  const [done, setDone] = useState<Piece | null>(null);
+  const [, bump] = useState(0);
+  const surface = surfaceFor(initial.objectType);
+
+  useLayoutEffect(() => {
+    if (step === 'reveal') return;
+    const v = new FinishView(host.current!, piece.current, reduced);
+    view.current = v;
+    v.onProgress = (c) => setProgress(c);
+    return () => {
+      v.destroy();
+      view.current = null;
+    };
+  }, [step === 'reveal']);
+
+  useLayoutEffect(() => {
+    const v = view.current;
+    if (!v || step === 'reveal') return;
+    v.setPiece(piece.current);
+    v.setStep(step === 'gold' ? 'view' : step);
+    v.onDone = () => {
+      if (step === 'varnish') next(1);
+      else if (step === 'polish') next(1);
+    };
+  }, [step]);
+
+  async function savePiece(p: Piece) {
+    piece.current = p;
+    await repo.savePiece(p);
+  }
+
+  function gild(on: boolean) {
+    if (gilding) return;
+    const d0 = docOf(piece.current);
+    if (!on) {
+      void savePiece(withDoc(piece.current, setAllGold(d0, false)));
+      view.current?.setPiece(piece.current);
+      bump((n) => n + 1);
+      return;
+    }
+    const ids = goldSequence(d0.nodes);
+    const at = (i: number) => {
+      const set = new Set(ids.slice(0, i));
+      return withDoc(piece.current, { ...d0, nodes: d0.nodes.map((n) => (n.kind === 'motif' && set.has(n.id) ? { ...n, outline: 'gold' as const } : n)) });
+    };
+    const final = at(ids.length);
+    setGilding(true);
+    view.current?.playGold(ids, at, () => {
+      setGilding(false);
+      bump((n) => n + 1);
+    });
+    void savePiece(final);
+  }
+
+  // Leave a step. `cov` is the coverage reached (1 when the step completed itself).
+  function next(cov = progress) {
+    if (step === 'gold') return setStep('varnish');
+    if (step === 'varnish') {
+      piece.current = { ...piece.current, finish: { varnish: settle(cov, VARNISH_AUTO), polish: 0 } };
+      return setStep('polish');
+    }
+    if (step === 'polish') {
+      piece.current = { ...piece.current, finish: { ...piece.current.finish, polish: settle(cov, POLISH_AUTO) } };
+      void complete();
+    }
+  }
+
+  async function complete() {
+    const finished: Piece = { ...piece.current, updatedAt: Date.now() };
+    await repo.savePiece(finished);
+    updateProfile((p) => ({
+      ...p,
+      draftId: undefined,
+      shelf: p.shelf.includes(finished.id) ? p.shelf : [...p.shelf, finished.id],
+      coins: p.coins + FINISH_COINS,
+    }));
+    setDone(finished);
+    setStep('reveal');
+  }
+
+  async function backToPaint() {
+    await savePiece({ ...piece.current, finish: { varnish: 0, polish: 0 } });
+    go('paint');
+  }
+
+  const motifs = motifCount(piece.current.nodes);
+  const gold = allGold(piece.current.nodes);
+  const anyGold = piece.current.nodes.some((n) => n.kind === 'motif' && n.outline === 'gold');
+  const min = step === 'varnish' ? VARNISH_MIN : POLISH_MIN;
+  const pct = Math.round(Math.min(1, progress) * 100);
+
+  return (
+    <section class="scene finish">
+      <div class="topbar">
+        {step !== 'reveal' ? (
+          <button class="back" onClick={() => void backToPaint()} disabled={gilding}>Back to painting</button>
+        ) : (
+          <span />
+        )}
+      </div>
+      <ol class="steps" aria-label="Finishing steps">
+        {STEPS.map((s, i) => {
+          const cur = STEPS.findIndex((x) => x.id === step);
+          return (
+            <li key={s.id} class={i === cur ? 'on' : i < cur ? 'done' : ''} aria-current={i === cur ? 'step' : undefined}>
+              {s.label}
+            </li>
+          );
+        })}
+      </ol>
+
+      {step !== 'reveal' && <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="finish-canvas" />}
+
+      {step === 'gold' && (
+        <>
+          <h2>Gold outline</h2>
+          <p class="sub">
+            {motifs === 0
+              ? 'No motifs to outline on this piece. The gold rim is already there.'
+              : 'A thin gold line round every flower makes the colours sing. The masters drew it with the finest brush.'}
+          </p>
+          <div class="choice-row">
+            {motifs > 0 && !gold && (
+              <button class="primary" onClick={() => gild(true)} disabled={gilding} data-testid="gild">
+                {gilding ? 'Gilding...' : 'Gild every motif'}
+              </button>
+            )}
+            {anyGold && !gilding && (
+              <button onClick={() => gild(false)}>Remove gold</button>
+            )}
+          </div>
+          <div class="footer">
+            <button class="primary" onClick={() => next()} disabled={gilding} data-testid="next">Next: varnish</button>
+          </div>
+        </>
+      )}
+
+      {(step === 'varnish' || step === 'polish') && (
+        <>
+          <h2>{step === 'varnish' ? 'Varnish' : 'Polish with the mohra'}</h2>
+          <p class="sub">
+            {step === 'varnish'
+              ? 'Spread the varnish with your finger, all over, the way artisans spread it by hand.'
+              : 'Rub the stone over the varnish, round and round, until it shines.'}
+          </p>
+          <div class="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={step === 'varnish' ? 'Varnish spread' : 'Polish'}>
+            <span style={{ width: `${pct}%` }} />
+          </div>
+          <div class="footer">
+            <button class="primary" onClick={() => next()} disabled={progress < min} data-testid="next">
+              {progress < min ? `Keep going (${pct}%)` : step === 'varnish' ? 'Next: polish' : 'Reveal it'}
+            </button>
+          </div>
+          {progress >= min && progress < (step === 'varnish' ? VARNISH_AUTO : POLISH_AUTO) && (
+            <p class="sub hint">{step === 'varnish' ? 'The bare patches stay matt.' : 'More rubbing, more shine.'}</p>
+          )}
+        </>
+      )}
+
+      {step === 'reveal' && done && (
+        <>
+          <h2>Finished!</h2>
+          <ShowcaseView piece={done} reducedMotion={reduced}>
+            <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
+            <div class="footer">
+              <button onClick={() => go('shelf')}>See the shelf</button>
+              <button class="primary" onClick={() => go('paint')}>Paint another</button>
+            </div>
+            <button class="link" onClick={() => go('workshop')}>Back to the workshop</button>
+          </ShowcaseView>
+        </>
+      )}
+    </section>
+  );
+}
+

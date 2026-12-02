@@ -85,3 +85,26 @@ main:has(.gallery) { max-width: 1100px; }
 .border-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
 .border-list .sw { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #d8ccb8; display: inline-block; }
 .tab { padding: 8px 4px; }
+
+/* Finish and reveal (M3) */
+.finish { display: flex; flex-direction: column; gap: 6px; }
+.finish h2 { text-align: center; margin: 8px 0 0; }
+.finish .sub { text-align: center; }
+.steps { list-style: none; padding: 0; margin: 4px 0 6px; display: flex; gap: 4px; justify-content: center; counter-reset: st; }
+.steps li { flex: 1; text-align: center; font-size: 0.85rem; padding: 6px 2px; border-bottom: 3px solid #d8ccb8; color: var(--muted); }
+.steps li.done { border-color: var(--gold); color: var(--wood); }
+.steps li.on { border-color: var(--vermilion); color: var(--ink); font-weight: bold; }
+.finish-host .tip { touch-action: none; }
+.meter { height: 12px; border-radius: 6px; background: #e6dccb; overflow: hidden; margin: 6px 12px; }
+.meter span { display: block; height: 100%; background: linear-gradient(90deg, #d19a2a, var(--gold)); transition: width 120ms linear; }
+.center-text { text-align: center; }
+.showcase { display: flex; flex-direction: column; gap: 6px; }
+.stage3d { position: relative; width: 100%; height: min(62vh, 460px); border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 92%, #d9c7a8 0%, #eadfcb 38%, var(--paper) 70%); overflow: hidden; }
+.stage3d .gl-host { position: absolute; inset: 0; }
+.stage3d .flat { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 8px; }
+.stage3d.ready .flat { display: none; }
+.turntable-canvas { display: block; cursor: grab; }
+.turntable-canvas:active { cursor: grabbing; }
+.thumb-btn { border: none; padding: 0; min-height: 0; background: none; }
+.showcase-scene .back { margin-bottom: 8px; }

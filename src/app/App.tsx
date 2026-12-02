@@ -6,6 +6,8 @@ import { Workshop } from './scenes/Workshop';
 import { Paint } from './scenes/Paint';
 import { Shelf } from './scenes/Shelf';
 import { Gallery } from './scenes/Gallery';
+import { Finish } from './scenes/Finish';
+import { Showcase } from './scenes/Showcase';
 
 export function App() {
   const s = useStore(app);
@@ -30,6 +32,8 @@ export function App() {
       )}
       {s.scene === 'workshop' && <Workshop profile={s.profile} />}
       {s.scene === 'paint' && <Paint profile={s.profile} />}
+      {s.scene === 'finish' && <Finish profile={s.profile} />}
+      {s.scene === 'showcase' && <Showcase profile={s.profile} pieceId={s.showcaseId} />}
       {s.scene === 'shelf' && <Shelf profile={s.profile} />}
       {s.scene === 'gallery' && <Gallery />}
     </main>
