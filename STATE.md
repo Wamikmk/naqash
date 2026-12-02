@@ -1,6 +1,6 @@
 # Naqash STATE
 
-Updated: 2026-12-02 UTC | Commit: M5 engine (this commit) | Source: M5 engine chat in Paper Mache Game Project
+Updated: 2026-12-02 UTC | Commit: d90fdd0 (M5 engine), STATE logs after | Source: M5 engine chat in Paper Mache Game Project
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
@@ -8,7 +8,7 @@ Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monet
 
 ## Current status
 M5 ENGINE is built and verified locally; M5 is NOT closed. The human chose (2026-12-02) to build the M5 engine before the playtest and to write the ~25 order letters after it. The order board is dark launched: the live toy looks unchanged unless a device opens the game once with `#orders`. M4 is done. The M3 playtest gate is still OPEN and DEFERRED.
-- Code: https://github.com/Wamikmk/naqash, branch main. M4 code at 31a9cbc; M5 engine is the commit after e66c17c (if pushed).
+- Code: https://github.com/Wamikmk/naqash, branch main. M4 code at 31a9cbc; M5 engine at d90fdd0, STATE log after it. GitHub Actions CI not checked from chat.
 - What the M5 engine adds:
   - src/game/orders.ts: Order type (SPEC 4 fields plus `letter`, optional `coins`, optional `after` for a city's letter arc), Rule union exactly as SPEC 4, `validateOrder` (content check run by a test over every authored order), `describeRule` (the brief text is generated from the rules, so the card and the grader cannot drift), `availableOrders` (cities reached, arc order, unfinished first).
   - src/game/grader.ts (Ustad's Eye): one evaluator per rule type, each returns pass, a 0..1 score and a detail line. hasMotif counts visible copies (symmetry expanded, copies on the same spot counted once; vine-brush stems count as vines). symmetry: at least 60 percent of motifs and strokes use fold >= minFold (borders ignored). coverage: grid estimate from the graph (48 rows; motif disc 0.7 x drawn radius, stroke width, vine leaf reach, border band). contrast: CIELAB distance between motif fill and base >= 30 for at least 75 percent of visible motifs. composition: asks a detector from src/game/detectors.ts (registry empty until M6). Stars: see Decisions.
@@ -33,7 +33,7 @@ Module tracker (update on every module close):
 | M1 | Paint engine core | done 2026-12-02 (phone check reported done) |
 | M2 | Motif library and tools | done 2026-12-02 (phone and gallery checks reported done) |
 | M3 | Finish and reveal + playtest gate | built 2026-12-02, phone check done; playtest deferred, gates M5+ |
-| M4 | Sakhtsazi | built and deployed 2026-12-02; phone check pending |
+| M4 | Sakhtsazi | done 2026-12-02 (phone check reported done) |
 | M5 | Orders and Ustad's Eye | engine built 2026-12-02 (dark launched); 25 letters wait for the playtest |
 | M6 | Progression | not started |
 | M7 | Modes, onboarding, learning | not started |
