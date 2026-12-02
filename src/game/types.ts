@@ -1,0 +1,76 @@
+// Core game data types. Mirrors SPEC.md section 4.
+// A painting is a semantic scene graph; renderers, grader and codex read these nodes, never pixels.
+
+export type ObjectType = 'plate' | 'boxLid' | 'bauble' | 'vaseBand' | 'kalamdan';
+export type PigmentId = string;
+
+export interface MotifNode {
+  kind: 'motif';
+  id: string;
+  motifId: string;
+  x: number; // 0..1 surface coords
+  y: number;
+  scale: number;
+  rot: number; // radians
+  fill: PigmentId;
+  outline: 'gold' | 'none';
+  parentId?: string;
+  symmetryGroup?: string;
+}
+
+export interface StrokeNode {
+  kind: 'stroke';
+  id: string;
+  tool: 'fine' | 'vine';
+  points: [number, number, number][]; // x, y, pressure
+  width: number;
+  color: PigmentId;
+}
+
+export interface BorderNode {
+  kind: 'border';
+  id: string;
+  patternId: string;
+  band: [number, number];
+  color: PigmentId;
+}
+
+export type SceneNode = MotifNode | StrokeNode | BorderNode;
+
+export interface Grade {
+  stars: 1 | 2 | 3;
+  notes: string[];
+}
+
+export interface Piece {
+  id: string;
+  objectType: ObjectType;
+  mouldGrade: number; // 0..1 from Sakhtsazi
+  baseColor: PigmentId;
+  nodes: SceneNode[];
+  finish: { varnish: number; polish: number }; // 0..1 coverage
+  orderId?: string;
+  grade?: Grade;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const OBJECT_TYPES: readonly ObjectType[] = ['plate', 'boxLid', 'bauble', 'vaseBand', 'kalamdan'];
+
+export function isPiece(x: unknown): x is Piece {
+  if (!x || typeof x !== 'object') return false;
+  const p = x as Record<string, unknown>;
+  return (
+    typeof p.id === 'string' &&
+    typeof p.objectType === 'string' &&
+    (OBJECT_TYPES as readonly string[]).includes(p.objectType) &&
+    typeof p.baseColor === 'string' &&
+    Array.isArray(p.nodes) &&
+    typeof p.createdAt === 'number'
+  );
+}
+
+export function newId(prefix = 'p'): string {
+  const rnd = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now().toString(36)}_${rnd}`;
+}

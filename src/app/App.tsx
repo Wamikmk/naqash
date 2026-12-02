@@ -1,0 +1,35 @@
+import { useEffect } from 'preact/hooks';
+import { useStore } from './store';
+import { app, autosave, boot } from './runtime';
+import { flushOnHide } from '../save/autosave';
+import { Workshop } from './scenes/Workshop';
+import { Paint } from './scenes/Paint';
+import { Shelf } from './scenes/Shelf';
+
+export function App() {
+  const s = useStore(app);
+  useEffect(() => {
+    void boot();
+    const off = flushOnHide(autosave);
+    return () => {
+      off();
+      autosave.dispose();
+    };
+  }, []);
+
+  if (!s.ready) return <main class="center"><p>Opening the workshop...</p></main>;
+  if (!s.profile) return <main class="center"><p>{s.notice}</p></main>;
+
+  return (
+    <main>
+      {s.notice && (
+        <div class="notice" role="status" onClick={() => app.set((x) => ({ ...x, notice: undefined }))}>
+          {s.notice}
+        </div>
+      )}
+      {s.scene === 'workshop' && <Workshop profile={s.profile} />}
+      {s.scene === 'paint' && <Paint profile={s.profile} />}
+      {s.scene === 'shelf' && <Shelf profile={s.profile} />}
+    </main>
+  );
+}
