@@ -105,7 +105,8 @@ interface StrokeNode { kind: 'stroke'; id: string; tool: 'fine' | 'vine'; points
 // Symmetry folds per surface: plate 1, 4, 6, 8, 12; box lid 1, 2 (a quarter turn does not map a rectangle onto itself). Mirror on both.
 interface BorderNode { kind: 'border'; id: string; patternId: string; band: [number, number]; color: PigmentId }
 
-interface Order { id: string; patron: string; city: string; objectType: ObjectType; brief: Rule[]; bonus?: Rule[] }
+interface Order { id: string; patron: string; city: string; objectType: ObjectType; brief: Rule[]; bonus?: Rule[];
+  letter: string; coins?: number; after?: string } // M5: patron letter, reward at 3 stars (default 10), previous letter of the city arc
 type Rule =
   | { type: 'baseColor'; anyOf: PigmentId[] }
   | { type: 'hasMotif'; motifId: string; min: number }

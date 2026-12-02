@@ -3,7 +3,11 @@
 // The canvas is driven imperatively by PaintView; Preact only renders the toolbars.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { go, repo, updateProfile } from '../runtime';
+import { app, clearPendingOrder, go, repo, updateProfile } from '../runtime';
+import { orderById } from '../../game/orders';
+import { evaluateRule } from '../../game/grader';
+import { ORDERS } from '../../content/orders';
+import { BriefList } from './Orders';
 import type { Profile } from '../../save/schema';
 import { newId, type Piece, type StrokeNode, type Symmetry } from '../../game/types';
 import { PIGMENTS } from '../../content/pigments';
@@ -48,13 +52,21 @@ export function Paint({ profile }: { profile: Profile }) {
 // coat (M4). The draft piece is created as soon as the body exists, so leaving at the base coat
 // keeps it: "Continue your piece" opens it in the editor (base coat is a tab there too).
 function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) => void }) {
-  const objects = PAINTABLE;
+  // A letter taken on the order board fixes the object (M5).
+  const [order] = useState(() => orderById(ORDERS, app.get().pendingOrderId));
+  const objects: PaintableType[] = order ? [order.objectType as PaintableType] : PAINTABLE;
   const [stage, setStage] = useState<'mould' | 'make' | 'base'>('mould');
-  const [obj, setObj] = useState<PaintableType>('plate');
+  const [obj, setObj] = useState<PaintableType>(objects[0]);
   const [body, setBody] = useState<Piece | null>(null);
   const [seed] = useState(() => newId('s'));
   const bases = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id) && p.id !== 'gold');
-  const [base, setBaseColor] = useState(bases.find((b) => b.id === 'vermilion')?.id ?? bases[0].id);
+  const asked = order?.brief.find((r) => r.type === 'baseColor');
+  const firstAsked = asked?.type === 'baseColor' ? bases.find((b) => asked.anyOf.includes(b.id)) : undefined;
+  const [base, setBaseColor] = useState(firstAsked?.id ?? bases.find((b) => b.id === 'vermilion')?.id ?? bases[0].id);
+  const leave = () => {
+    clearPendingOrder();
+    go('workshop');
+  };
   const made = profile.sakhtsazi;
 
   async function createBody(grade: number) {
@@ -69,8 +81,10 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
       createdAt: now,
       updatedAt: now,
     };
+    if (order) piece.orderId = order.id;
     await repo.savePiece(piece);
     updateProfile((p) => ({ ...p, draftId: piece.id }));
+    clearPendingOrder();
     setBody(piece);
     setStage('base');
   }
@@ -102,7 +116,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
   if (stage === 'base' && body) {
     return (
       <section class="scene paint">
-        <button class="back" onClick={() => go('workshop')}>Back</button>
+        <button class="back" onClick={leave}>Back</button>
         <h2>The base coat</h2>
         <p class="sub">A naqash always starts with one strong colour.</p>
         <div class="body-preview">
@@ -117,9 +131,15 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
 
   return (
     <section class="scene paint">
-      <button class="back" onClick={() => go('workshop')}>Back</button>
+      <button class="back" onClick={leave}>Back</button>
       <h2>Choose a mould</h2>
       <p class="sub">First the sakhtsaz makes the body from paper pulp, pressed on a wooden mould.</p>
+      {order && (
+        <div class="order-note" data-testid="order-note">
+          <strong>Letter from {order.patron}</strong>
+          <BriefList order={order} />
+        </div>
+      )}
       <div class="choice-row" role="radiogroup" aria-label="Mould">
         {objects.map((o) => (
           <button key={o} role="radio" aria-checked={o === obj} class={o === obj ? 'chip on' : 'chip'} onClick={() => setObj(o)}>
@@ -229,6 +249,8 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
     onDiscard();
   }
 
+  const order = orderById(ORDERS, initial.orderId);
+  const met = order ? order.brief.filter((r) => evaluateRule(piece.current, r).pass).length : 0;
   const h = hist.current;
   const strokes = piece.current.nodes.length;
   const selectedNode = selected ? findMotif(piece.current, selected) : undefined;
@@ -259,6 +281,13 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
         <button class="icon" onClick={undo} disabled={!h.canUndo} aria-label="Undo" title="Undo (Ctrl+Z)">↶</button>
         <button class="icon" onClick={redo} disabled={!h.canRedo} aria-label="Redo" title="Redo (Ctrl+Y)">↷</button>
       </div>
+
+      {order && (
+        <details class="order-strip" data-testid="order-strip">
+          <summary>{order.patron}: {met} of {order.brief.length} asks met</summary>
+          <BriefList order={order} piece={piece.current} />
+        </details>
+      )}
 
       <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="paint-canvas" />
 

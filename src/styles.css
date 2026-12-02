@@ -122,3 +122,29 @@ main:has(.gallery) { max-width: 1100px; }
 .preview.mould { background: repeating-linear-gradient(100deg, #8a5a33 0 14px, #7d5030 14px 22px); border-color: #5f3b1f; }
 .body-chip { font-size: 0.82rem; color: var(--muted); margin-left: 8px; }
 button.wide { display: block; width: 100%; margin-top: 10px; }
+
+/* M5: letters, brief checklist, Ustad's Eye */
+.letters { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px; }
+.letter { border: 2px solid var(--wood); border-radius: 12px; background: #f8f2e6; overflow: hidden; }
+.letter.open { box-shadow: 0 6px 16px rgba(60,35,15,0.18); }
+.letter-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; border: none; border-radius: 0; text-align: left; }
+.letter-head small { display: block; color: var(--muted); font-size: 0.85rem; }
+.letter-body { padding: 4px 14px 14px; }
+.handwriting { font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; font-size: 1.05rem; line-height: 1.5; color: #3b2a1c; border-left: 3px solid var(--gold); padding-left: 10px; }
+.new { font-size: 0.8rem; color: var(--paper); background: var(--vermilion); border-radius: 10px; padding: 2px 8px; }
+.stars { color: #d8ccb8; font-size: 1.3rem; letter-spacing: 2px; white-space: nowrap; }
+.stars .star.on { color: var(--gold); }
+.brief { list-style: none; padding: 0; margin: 8px 0; }
+.brief li { padding: 4px 0; color: var(--ink); }
+.brief li.ok { color: #1f5e3a; }
+.brief .tick { display: inline-block; width: 1.4em; font-weight: bold; }
+.brief small { color: var(--muted); }
+.brief em { color: var(--muted); font-style: normal; font-size: 0.85rem; }
+.order-note { border: 1.5px dashed var(--wood); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.order-strip { margin: 6px 0; border: 1.5px solid #d8ccb8; border-radius: 10px; padding: 6px 10px; background: #f8f2e6; }
+.order-strip summary { cursor: pointer; color: var(--wood); }
+.ustad-eye { text-align: center; border: 2px solid var(--gold); border-radius: 14px; padding: 10px 14px; margin: 10px 0; background: #fbf6ea; }
+.ustad-eye h3 { margin: 0 0 4px; color: var(--wood); }
+.ustad-eye .stars { font-size: 2rem; }
+.ustad-eye .grandpa { font-style: italic; font-size: 1.05rem; margin: 8px 0; }
+.ustad-eye .brief { text-align: left; display: inline-block; }

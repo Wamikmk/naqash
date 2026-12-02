@@ -31,6 +31,21 @@ export function showcase(pieceId: string) {
   app.set((s) => ({ ...s, scene: 'showcase', showcaseId: pieceId }));
 }
 
+// M5 orders are dark launched until the M3 playtest: open the game once with #orders to turn the
+// order board on for this device (#orders-off turns it off). Stored in profile.flags.
+export const ORDERS_FLAG = 'ordersPreview';
+export function ordersOn(p: Profile | null): boolean {
+  return !!p?.flags[ORDERS_FLAG];
+}
+
+export function takeOrder(orderId: string) {
+  app.set((s) => ({ ...s, scene: 'paint', pendingOrderId: orderId }));
+}
+
+export function clearPendingOrder() {
+  app.set((s) => (s.pendingOrderId ? { ...s, pendingOrderId: undefined } : s));
+}
+
 export function notify(notice: string) {
   app.set((s) => ({ ...s, notice }));
 }
@@ -39,6 +54,11 @@ export async function boot() {
   try {
     const { profile, source, error } = await repo.loadProfile();
     if (source === 'new') await repo.saveProfile(profile);
+    const hash = typeof location !== 'undefined' ? location.hash : '';
+    if (hash === '#orders' || hash === '#orders-off') {
+      profile.flags = { ...profile.flags, [ORDERS_FLAG]: hash === '#orders' };
+      await repo.saveProfile(profile);
+    }
     app.set((s) => ({
       ...s,
       ready: true,

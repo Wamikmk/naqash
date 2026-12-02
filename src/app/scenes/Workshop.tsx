@@ -1,4 +1,6 @@
-import { go, notify, repo, updateProfile, app } from '../runtime';
+import { go, notify, repo, updateProfile, app, ordersOn } from '../runtime';
+import { availableOrders } from '../../game/orders';
+import { ORDERS } from '../../content/orders';
 import type { Profile } from '../../save/schema';
 
 async function exportBackup(profile: Profile) {
@@ -36,6 +38,11 @@ export function Workshop({ profile }: { profile: Profile }) {
 
       <nav class="actions">
         <button class="primary" onClick={() => go('paint')}>{profile.draftId ? 'Continue your piece' : 'Start a piece'}</button>
+        {ordersOn(profile) && (
+          <button onClick={() => go('orders')} data-testid="letters">
+            Letters ({availableOrders(profile, ORDERS).filter((o) => profile.bestStars[o.id] === undefined).length} new)
+          </button>
+        )}
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 
