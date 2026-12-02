@@ -18,13 +18,23 @@ export interface MotifNode {
   symmetryGroup?: string;
 }
 
+// Symmetry about the surface centre: `fold` rotations, each optionally mirrored
+// (a dihedral group when mirror is on). fold 1 + mirror = plain left/right mirror.
+export interface Symmetry {
+  fold: number;
+  mirror: boolean;
+}
+
 export interface StrokeNode {
   kind: 'stroke';
   id: string;
   tool: 'fine' | 'vine';
-  points: [number, number, number][]; // x, y, pressure
-  width: number;
+  points: [number, number, number][]; // x, y, pressure (0..1)
+  width: number; // physical units (fraction of surface height) at full pressure
   color: PigmentId;
+  // Stored as intent, not as copies: the renderer expands it, the grader reads fold directly.
+  // Absent means no symmetry. Added in M1 (optional, older pieces stay valid).
+  sym?: Symmetry;
 }
 
 export interface BorderNode {

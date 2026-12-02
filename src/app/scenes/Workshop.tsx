@@ -35,7 +35,7 @@ export function Workshop({ profile }: { profile: Profile }) {
       </div>
 
       <nav class="actions">
-        <button class="primary" onClick={() => go('paint')}>Start a piece</button>
+        <button class="primary" onClick={() => go('paint')}>{profile.draftId ? 'Continue your piece' : 'Start a piece'}</button>
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 

@@ -98,7 +98,9 @@ interface Piece {
 type Node = MotifNode | StrokeNode | BorderNode;
 interface MotifNode { kind: 'motif'; id: string; motifId: string; x: number; y: number; // 0..1 surface coords
   scale: number; rot: number; fill: PigmentId; outline: 'gold' | 'none'; parentId?: string; symmetryGroup?: string }
-interface StrokeNode { kind: 'stroke'; id: string; tool: 'fine' | 'vine'; points: [number, number, number][]; width: number; color: PigmentId }
+interface StrokeNode { kind: 'stroke'; id: string; tool: 'fine' | 'vine'; points: [number, number, number][]; width: number; color: PigmentId;
+  sym?: { fold: number; mirror: boolean } } // symmetry stored as intent, expanded at render (STATE Decision 2026-12-02, M1)
+// Symmetry folds per surface: plate 1, 4, 6, 8, 12; box lid 1, 2 (a quarter turn does not map a rectangle onto itself). Mirror on both.
 interface BorderNode { kind: 'border'; id: string; patternId: string; band: [number, number]; color: PigmentId }
 
 interface Order { id: string; patron: string; city: string; objectType: ObjectType; brief: Rule[]; bonus?: Rule[] }

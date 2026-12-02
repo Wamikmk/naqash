@@ -64,6 +64,20 @@ describe('migrations', () => {
     expect(out.flags).toEqual({ migrated: true });
   });
 
+  it('upgrades a real v1 save to v2 with no draft and all progress kept', () => {
+    const { draftId: _d, ...v1 } = { ...defaultProfile(), version: 1, coins: 12, shelf: ['p1'] };
+    const out = migrate(v1);
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(SAVE_VERSION).toBe(2);
+    expect(out.coins).toBe(12);
+    expect(out.shelf).toEqual(['p1']);
+    expect(out.draftId).toBeUndefined();
+  });
+
+  it('rejects a profile whose draftId is not a string', () => {
+    expect(() => migrate({ ...defaultProfile(), draftId: 5 })).toThrow(InvalidSaveError);
+  });
+
   it('rejects a save with no migration path', () => {
     expect(() => migrate({ ...defaultProfile(), version: 1 }, {}, 2)).toThrow(InvalidSaveError);
   });

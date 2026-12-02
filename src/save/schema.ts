@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -20,6 +20,7 @@ export interface Profile {
   bestStars: Record<string, 1 | 2 | 3>; // orderId -> best grade
   flags: Record<string, boolean>; // tutorial steps, one-off events
   shelf: string[]; // piece ids in display order
+  draftId?: string; // v2: piece being painted, resumed on return (its record is piece:<draftId>)
 }
 
 export function defaultProfile(now = Date.now()): Profile {
@@ -60,7 +61,13 @@ export class InvalidSaveError extends Error {
 type Migration = (old: Record<string, unknown>) => Record<string, unknown>;
 
 // migrations[n] upgrades a version n save to version n + 1.
-export const migrations: Record<number, Migration> = {};
+export const migrations: Record<number, Migration> = {
+  // v1 -> v2 (M1): adds optional draftId. A v1 player has no draft in progress, so nothing to fill.
+  1: (o) => {
+    const { draftId: _ignored, ...rest } = o;
+    return rest;
+  },
+};
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {
   if (!raw || typeof raw !== 'object') throw new InvalidSaveError('not an object');
@@ -87,6 +94,7 @@ export function isProfileShape(p: Profile): boolean {
     !!p.unlocked && Array.isArray(p.unlocked.motifs) && Array.isArray(p.unlocked.pigments) &&
     Array.isArray(p.unlocked.objects) && Array.isArray(p.unlocked.cities) &&
     Array.isArray(p.codex) && Array.isArray(p.shelf) &&
-    typeof p.reputation === 'object' && typeof p.bestStars === 'object' && typeof p.flags === 'object'
+    typeof p.reputation === 'object' && typeof p.bestStars === 'object' && typeof p.flags === 'object' &&
+    (p.draftId === undefined || typeof p.draftId === 'string')
   );
 }

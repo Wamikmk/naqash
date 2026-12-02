@@ -1,20 +1,18 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { go, repo, updateProfile } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
-
-const CSS: Record<string, string> = {
-  vermilion: '#b3261e',
-  lampBlack: '#1b1b1b',
-  green: '#1f5e3a',
-  white: '#f3ede1',
-};
+import { renderPiece } from '../../engine/render';
+import { surfaceFor } from '../../engine/surfaces';
 
 export function Shelf({ profile }: { profile: Profile }) {
   const [pieces, setPieces] = useState<Piece[] | null>(null);
 
   useEffect(() => {
-    void repo.listPieces().then(setPieces);
+    // Only finished pieces: the shelf order lives in the profile; a draft in progress is not shown.
+    void Promise.all(profile.shelf.map((id) => repo.loadPiece(id))).then((ps) =>
+      setPieces(ps.filter((p): p is Piece => !!p)),
+    );
   }, [profile.shelf.length]);
 
   async function remove(id: string) {
@@ -31,7 +29,7 @@ export function Shelf({ profile }: { profile: Profile }) {
       <ul class="grid">
         {pieces?.map((p) => (
           <li key={p.id}>
-            <div class="plate small" style={{ background: CSS[p.baseColor] ?? '#999' }} />
+            <Thumb piece={p} />
             <small>{new Date(p.createdAt).toLocaleDateString()}</small>
             <button class="link" onClick={() => void remove(p.id)}>Remove</button>
           </li>
@@ -39,4 +37,18 @@ export function Shelf({ profile }: { profile: Profile }) {
       </ul>
     </section>
   );
+}
+
+export function Thumb({ piece, width = 120 }: { piece: Piece; width?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const s = surfaceFor(piece.objectType);
+  const h = Math.round(width / s.aspect);
+  useEffect(() => {
+    const c = ref.current!;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = width * dpr;
+    c.height = h * dpr;
+    renderPiece(c.getContext('2d')!, piece, { w: width, h, dpr });
+  }, [piece, width]);
+  return <canvas ref={ref} class="thumb" style={{ width: `${width}px`, height: `${h}px` }} aria-label="Finished piece" />;
 }
