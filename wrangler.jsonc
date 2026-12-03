@@ -1,0 +1,20 @@
+{
+  // Cloudflare Workers config for Naqash (static site, no Worker script).
+  // The Worker name must match the Worker name in the Cloudflare dashboard,
+  // or Workers Builds will fail.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "naqash",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    // Vite builds to dist/ (npm run build).
+    "directory": "./dist",
+    // Same job as the Netlify "/* -> /index.html 200" rule:
+    // any path that is not a real file gets index.html with status 200.
+    "not_found_handling": "single-page-application"
+  },
+  // Free *.workers.dev URL for production (main).
+  "workers_dev": true,
+  // Required by `wrangler preview` (non-production branches get a Preview URL).
+  // Empty because a static site has no bindings or vars to override.
+  "previews": {}
+}
