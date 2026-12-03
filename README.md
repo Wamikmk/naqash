@@ -11,3 +11,5 @@ npm ci
 npm run dev
 npm test
 ```
+
+Preview build test (cf-test branch). Safe to delete.
