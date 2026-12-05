@@ -198,3 +198,8 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .fact-card p { margin: 4px 0; }
 .fact-card a, .facts a { font-size: 0.85em; color: var(--wood); }
 .facts { padding-left: 18px; display: grid; gap: 8px; }
+
+/* M8 settings */
+.settings { margin: 10px 0; }
+.settings .toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.settings .toggle input { width: 20px; height: 20px; }

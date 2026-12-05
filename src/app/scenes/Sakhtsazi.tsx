@@ -6,6 +6,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SakhtsaziView } from '../../sakhtsazi/view';
+import { haptic, play, type Sfx } from '../../audio/sfx';
 import { gradeLabel, gradeLine, mouldGrade, STEPS, type Scores, type StepId } from '../../sakhtsazi/logic';
 import { surfaceFor, type PaintableType } from '../../engine/surfaces';
 
@@ -23,6 +24,8 @@ interface Props {
 }
 
 const AUTO_NEXT_MS = 450; // a short beat after a step completes itself
+// The sound of each step (M8). Drying in the sun is quiet: one soft tap.
+const STEP_SFX: Record<StepId, Sfx> = { tear: 'tear', soak: 'soak', pound: 'pound', press: 'press', dry: 'tap', saw: 'saw', smooth: 'smooth' };
 
 export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -35,6 +38,7 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
   const [finishing, setFinishing] = useState(false); // dry or saw is ending by itself after a nudge
   const [result, setResult] = useState<BodyResult | null>(null);
   const step = STEPS[i];
+  const stepRef = useRef<StepId>(step.id);
   // Keyboard focus: Skip vanishes and Next goes grey as steps change. When the control the player
   // had focused goes away, move focus to the next live button (or the heading while none is live),
   // so a keyboard or screen reader player is never dropped back at the top of the page.
@@ -48,7 +52,10 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
   useLayoutEffect(() => {
     const v = new SakhtsaziView(host.current!, surfaceFor(objectType), seed, reducedMotion);
     view.current = v;
-    v.onProgress = setProgress;
+    v.onProgress = (p) => {
+      setProgress(p);
+      play(STEP_SFX[stepRef.current]);
+    };
     return () => {
       v.destroy();
       view.current = null;
@@ -62,9 +69,11 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
     setCompleted(false);
     setFinishing(false);
     v.setStep(step.id);
+    stepRef.current = step.id;
     let auto = 0;
     v.onDone = () => {
       setCompleted(true);
+      haptic(20);
       auto = window.setTimeout(() => advance(step.id), AUTO_NEXT_MS);
     };
     const budget = window.setTimeout(() => setOverBudget(true), step.budgetMs);

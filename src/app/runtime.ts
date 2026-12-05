@@ -5,6 +5,7 @@ import { createAutosave } from '../save/autosave';
 import { NewerSaveError, type Profile } from '../save/schema';
 import { withEarnedUnlocks } from '../game/progression';
 import { BREAK_LINE, breakDue } from '../game/learning';
+import { configure, osPrefersReducedMotion } from '../audio/sfx';
 
 export const repo = new SaveRepo(idbKV());
 // #gallery opens the debug motif gallery directly (M2).
@@ -41,6 +42,20 @@ export const ORDERS_FLAG = 'ordersPreview';
 export function ordersOn(p: Profile | null): boolean {
   return !!p?.flags[ORDERS_FLAG];
 }
+
+// Reduced motion: the player's switch, or the device asking for less motion (M8).
+export function reducedMotion(p: Profile): boolean {
+  return p.settings.reducedMotion || osPrefersReducedMotion();
+}
+
+// Sounds and haptics follow the settings; both stay off until the playtest preview is on (M8).
+function syncAudio(p: Profile | null) {
+  const on = ordersOn(p);
+  configure({ sound: on && !!p?.settings.sound, haptics: on && !!p?.settings.haptics });
+}
+app.subscribe((s, prev) => {
+  if (s.profile !== prev.profile) syncAudio(s.profile);
+});
 
 export function takeOrder(orderId: string) {
   app.set((s) => ({ ...s, scene: 'paint', pendingOrderId: orderId }));

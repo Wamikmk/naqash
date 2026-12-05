@@ -9,6 +9,7 @@ import { cityState, diff, openCity, type CityState } from '../../game/progressio
 import { availableOrders } from '../../game/orders';
 import { ORDERS } from '../../content/orders';
 import { listText, unlockNames } from '../unlockText';
+import { play } from '../../audio/sfx';
 
 // Equirectangular box round the five cities (drawing only).
 const LON0 = -6, LON1 = 86, LAT0 = 28, LAT1 = 54;
@@ -30,6 +31,7 @@ export function SilkRoad({ profile }: { profile: Profile }) {
     if (next === profile) return;
     const gained = unlockNames(diff(profile, next));
     updateProfile(() => next);
+    play('coin');
     notify(`${c.name} is open. ${gained.length ? `New on the bench: ${listText(gained)}.` : ''}`.trim());
   }
 

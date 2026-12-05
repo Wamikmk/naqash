@@ -3,7 +3,7 @@
 // half way loses nothing: "Continue your piece" brings the player back to painting.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { go, ordersOn, repo, updateProfile } from '../runtime';
+import { go, ordersOn, reducedMotion, repo, updateProfile } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
 import { FinishView } from '../../engine/finishView';
@@ -34,6 +34,7 @@ import { isEmpty, recordFinished } from '../../game/progression';
 import type { Unlock } from '../../content/cities';
 import { listText, unlockNames } from '../unlockText';
 import { GrandpaTip } from '../GrandpaTip';
+import { haptic, play } from '../../audio/sfx';
 import { factForReveal, markFactSeen } from '../../game/learning';
 import type { Fact } from '../../content/facts';
 
@@ -69,11 +70,12 @@ export function Finish({ profile }: { profile: Profile }) {
 }
 
 function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
-  const reduced = profile.settings.reducedMotion;
+  const reduced = reducedMotion(profile);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<FinishView | null>(null);
   const piece = useRef<Piece>({ ...initial, finish: { varnish: 0, polish: 0 } });
   const [step, setStep] = useState<Step>('gold');
+  const stepRef = useRef<Step>('gold');
   const [progress, setProgress] = useState(0);
   const [gilding, setGilding] = useState(false);
   const [done, setDone] = useState<Piece | null>(null);
@@ -88,7 +90,10 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
     if (step === 'reveal') return;
     const v = new FinishView(host.current!, piece.current, reduced);
     view.current = v;
-    v.onProgress = (c) => setProgress(c);
+    v.onProgress = (c) => {
+      setProgress(c);
+      if (stepRef.current === 'varnish' || stepRef.current === 'polish') play(stepRef.current);
+    };
     return () => {
       v.destroy();
       view.current = null;
@@ -98,6 +103,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
   useLayoutEffect(() => {
     const v = view.current;
     if (!v || step === 'reveal') return;
+    stepRef.current = step;
     v.setPiece(piece.current);
     v.setStep(step === 'gold' ? 'view' : step);
     v.onDone = () => {
@@ -127,6 +133,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
     };
     const final = at(ids.length);
     setGilding(true);
+    play('gold');
     view.current?.playGold(ids, at, () => {
       setGilding(false);
       bump((n) => n + 1);
@@ -184,6 +191,8 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
     setPages(fresh.map(notebookPage).filter((x): x is NotebookPage => !!x));
     setDone(finished);
     setStep('reveal');
+    play('reveal');
+    haptic([15, 60, 15]);
   }
 
   async function backToPaint() {

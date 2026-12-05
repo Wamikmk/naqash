@@ -16,6 +16,7 @@
 // 'none' ignores the pointer (border and base coat tabs).
 
 import type { MotifNode, Piece, StrokeNode, Symmetry } from '../game/types';
+import { pinchTransform } from './pinch';
 import { pigmentCss } from '../content/pigments';
 import { DEFAULT_STABILIZER, finalizeStroke, quantize, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
 import { drawGuides, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
@@ -58,7 +59,7 @@ const HANDLE_HIT = 0.06; // physical radius you can grab the handle within
 const DRAG_START = 0.006; // physical movement before a press counts as a drag
 
 interface Drag {
-  kind: 'move' | 'handle';
+  kind: 'move' | 'handle' | 'pinch';
   id: string;
   copy: number;
   start: [number, number]; // pointer, physical
@@ -66,6 +67,10 @@ interface Drag {
   live: Doc;
   moved: boolean;
   sprite: Sprite | null;
+  // pinch (M8): the second finger, both fingers' latest physical positions and the starting pose.
+  second?: { id: number; at: [number, number] };
+  first?: [number, number];
+  pinch0?: { span: [number, number]; scale: number; rot: number };
 }
 
 export class PaintView {
@@ -290,6 +295,7 @@ export class PaintView {
   // ---- Strokes (fine and vine) -----------------------------------------------------------------
 
   private down = (e: PointerEvent) => {
+    if (this.pointerId !== -1 && this.drag && !this.drag.second && e.pointerType === 'touch') return this.pinchDown(e);
     if (this.pointerId !== -1 || !this.piece || this.tool === 'none' || (e.pointerType === 'mouse' && e.button !== 0)) return;
     this.rect = this.tip.getBoundingClientRect();
     const [x, y] = this.toSurface(e);
@@ -315,6 +321,7 @@ export class PaintView {
   };
 
   private move = (e: PointerEvent) => {
+    if (this.drag?.second && (e.pointerId === this.drag.second.id || e.pointerId === this.pointerId)) return this.pinchMove(e);
     if (e.pointerId !== this.pointerId) return;
     if (this.drag) return this.stampMove(e);
     if (!this.stab) return;
@@ -360,6 +367,8 @@ export class PaintView {
   }
 
   private up = (e: PointerEvent) => {
+    // Either finger lifting ends a pinch; the other finger is then ignored until it lifts too.
+    if (this.drag?.second && (e.pointerId === this.drag.second.id || e.pointerId === this.pointerId)) return this.stampUp();
     if (e.pointerId !== this.pointerId) return;
     if (this.drag) return this.stampUp();
     if (!this.stab) return;
@@ -396,7 +405,7 @@ export class PaintView {
   };
 
   private cancel = (e: PointerEvent) => {
-    if (e.pointerId !== this.pointerId) return;
+    if (e.pointerId !== this.pointerId && e.pointerId !== this.drag?.second?.id) return;
     if (this.drag) {
       this.drag = null;
       this.pointerId = -1;
@@ -477,19 +486,61 @@ export class PaintView {
     return { kind, id, copy, start: [pu, pv], doc0: doc, live: doc, moved: false, sprite: null };
   }
 
+  // Lift the dragged subtree off the base layer; it is drawn on the live layer while it moves.
+  private liftDrag(d: Drag) {
+    d.moved = true;
+    const tree = descendants(d.doc0, d.id);
+    tree.add(d.id);
+    this.redraw({ ...this.piece!, nodes: this.piece!.nodes.filter((n) => !tree.has(n.id)) });
+    const nodes = drawOrder(d.doc0.nodes).filter((n): n is MotifNode => n.kind === 'motif' && tree.has(n.id));
+    d.sprite = makeSprite(nodes, findMotif(d.doc0, d.id)!, this.view);
+  }
+
+  private physOf(e: PointerEvent): [number, number] {
+    const [x, y] = this.toSurface(e);
+    return toPhys(this.surface, x, y);
+  }
+
+  // A second finger on the canvas while a motif is held: from now on the two fingers scale and
+  // turn it about its centre (M8). The pose so far becomes the starting point.
+  private pinchDown(e: PointerEvent) {
+    const d = this.drag!;
+    if (!d.moved) this.liftDrag(d);
+    const first = d.first ?? d.start;
+    const at = this.physOf(e);
+    const node = findMotif(d.live, d.id);
+    if (!node) return;
+    e.preventDefault();
+    this.tip.setPointerCapture(e.pointerId);
+    const m = symmetryMatrices(node.sym)[d.copy];
+    d.doc0 = d.live;
+    d.kind = 'pinch';
+    d.second = { id: e.pointerId, at };
+    d.first = first;
+    d.pinch0 = { span: toOwnFrame(m, at[0] - first[0], at[1] - first[1]), scale: node.scale, rot: node.rot };
+  }
+
+  private pinchMove(e: PointerEvent) {
+    const d = this.drag!;
+    const p = this.physOf(e);
+    if (e.pointerId === d.second!.id) d.second!.at = p;
+    else d.first = p;
+    const node = findMotif(d.doc0, d.id)!;
+    const m = symmetryMatrices(node.sym)[d.copy];
+    const [a, b] = [d.first!, d.second!.at];
+    const t = pinchTransform(d.pinch0!, d.pinch0!.span, toOwnFrame(m, b[0] - a[0], b[1] - a[1]));
+    d.live = transformTree(d.doc0, this.surface, d.id, t.scale, t.rot);
+    if (!this.raf) this.raf = requestAnimationFrame(this.dragFrame);
+  }
+
   private stampMove(e: PointerEvent) {
     const d = this.drag!;
     const [x, y] = this.toSurface(e);
     const [pu, pv] = toPhys(this.surface, x, y);
+    d.first = [pu, pv];
     if (!d.moved) {
       if (Math.hypot(pu - d.start[0], pv - d.start[1]) < DRAG_START) return;
-      d.moved = true;
-      // Base without the dragged subtree; the subtree is drawn on the live layer while it moves.
-      const tree = descendants(d.doc0, d.id);
-      tree.add(d.id);
-      this.redraw({ ...this.piece!, nodes: this.piece!.nodes.filter((n) => !tree.has(n.id)) });
-      const nodes = drawOrder(d.doc0.nodes).filter((n): n is MotifNode => n.kind === 'motif' && tree.has(n.id));
-      d.sprite = makeSprite(nodes, findMotif(d.doc0, d.id)!, this.view);
+      this.liftDrag(d);
     }
     const node = findMotif(d.doc0, d.id)!;
     const m = symmetryMatrices(node.sym)[d.copy];
@@ -540,6 +591,13 @@ export class PaintView {
       this.onDocEdit((doc) => settleNesting(moveTree(doc, s, id, u1 - u0, v1 - v0), s, id));
       // Nesting may move the node into the parent's own frame: follow it to the copy the player sees.
       this.followCopy(d.id, end);
+    } else if (d.kind === 'pinch') {
+      // A pinch may follow a move with the first finger: apply both as one step.
+      const id = d.id;
+      const was = findMotif(this.piece!, id) ?? node;
+      const [u0, v0] = toPhys(s, was.x, was.y);
+      const [u1, v1] = toPhys(s, end.x, end.y);
+      this.onDocEdit((doc) => transformTree(moveTree(doc, s, id, u1 - u0, v1 - v0), s, id, end.scale, end.rot));
     } else {
       const id = d.id;
       this.onDocEdit((doc) => transformTree(doc, s, id, end.scale, end.rot));

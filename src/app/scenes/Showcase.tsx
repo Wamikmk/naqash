@@ -3,7 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { go, notify, repo } from '../runtime';
+import { go, notify, reducedMotion, repo } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
 import { surfaceFor } from '../../engine/surfaces';
@@ -81,7 +81,7 @@ export function Showcase({ profile, pieceId }: { profile: Profile; pieceId?: str
       <button class="back" onClick={() => go('shelf')}>Back to the shelf</button>
       {piece === undefined && <p>Loading...</p>}
       {piece === null && <p class="sub">This piece is no longer on the shelf.</p>}
-      {piece && <ShowcaseView piece={piece} reducedMotion={profile.settings.reducedMotion} />}
+      {piece && <ShowcaseView piece={piece} reducedMotion={reducedMotion(profile)} />}
     </section>
   );
 }

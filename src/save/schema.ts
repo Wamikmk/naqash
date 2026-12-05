@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -12,7 +12,8 @@ export interface Profile {
   version: number;
   createdAt: number;
   updatedAt: number;
-  settings: { mode: Mode; sound: boolean; reducedMotion: boolean };
+  // v6 (M8): haptics. reducedMotion is the player's own choice; the device setting is honoured too.
+  settings: { mode: Mode; sound: boolean; reducedMotion: boolean; haptics: boolean };
   coins: number;
   reputation: Record<string, number>; // cityId -> points
   unlocked: { motifs: string[]; pigments: string[]; objects: ObjectType[]; cities: string[] };
@@ -32,7 +33,7 @@ export function defaultProfile(now = Date.now()): Profile {
     version: SAVE_VERSION,
     createdAt: now,
     updatedAt: now,
-    settings: { mode: 'shagird', sound: true, reducedMotion: false },
+    settings: { mode: 'shagird', sound: true, reducedMotion: false, haptics: true },
     coins: 0,
     reputation: { srinagar: 0 },
     unlocked: {
@@ -99,6 +100,11 @@ export const migrations: Record<number, Migration> = {
       },
     };
   },
+  // v5 -> v6 (M8): settings gain `haptics`, on by default like sound.
+  5: (o) => {
+    const settings = (o.settings ?? {}) as Record<string, unknown>;
+    return { ...o, settings: { ...settings, haptics: typeof settings.haptics === 'boolean' ? settings.haptics : true } };
+  },
 };
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {
@@ -122,7 +128,7 @@ export function migrate(raw: unknown, table: Record<number, Migration> = migrati
 export function isProfileShape(p: Profile): boolean {
   return (
     typeof p.coins === 'number' &&
-    !!p.settings && (p.settings.mode === 'shagird' || p.settings.mode === 'ustad') &&
+    !!p.settings && (p.settings.mode === 'shagird' || p.settings.mode === 'ustad') && typeof p.settings.haptics === 'boolean' &&
     !!p.unlocked && Array.isArray(p.unlocked.motifs) && Array.isArray(p.unlocked.pigments) &&
     Array.isArray(p.unlocked.objects) && Array.isArray(p.unlocked.cities) &&
     Array.isArray(p.codex) && Array.isArray(p.shelf) &&

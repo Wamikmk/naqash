@@ -6,6 +6,10 @@ import { nextCity } from '../../game/progression';
 import { roomState } from '../../game/room';
 import { Room } from './Room';
 import { NOTEBOOK } from '../../content/notebook';
+import { osPrefersReducedMotion } from '../../audio/sfx';
+
+type Toggle = 'sound' | 'haptics' | 'reducedMotion';
+const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
 async function exportBackup(profile: Profile) {
   const ledger = await repo.exportLedger(profile);
@@ -77,6 +81,32 @@ export function Workshop({ profile }: { profile: Profile }) {
           </label>
         ))}
       </fieldset>
+
+      {ordersOn(profile) && (
+        <details class="settings" data-testid="settings">
+          <summary>Settings</summary>
+          {([
+            ['sound', 'Sound'],
+            ['haptics', 'Little buzzes on the phone'],
+            ['reducedMotion', 'Less motion'],
+          ] as [Toggle, string][])
+            .filter(([k]) => k !== 'haptics' || canVibrate())
+            .map(([k, label]) => (
+              <label key={k} class="toggle">
+                <input
+                  type="checkbox"
+                  checked={profile.settings[k]}
+                  onChange={(e) => {
+                    const on = (e.currentTarget as HTMLInputElement).checked;
+                    updateProfile((p) => ({ ...p, settings: { ...p.settings, [k]: on } }));
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          {osPrefersReducedMotion() && <p class="sub">Your device asks for less motion, so the game keeps it calm either way.</p>}
+        </details>
+      )}
 
       <details class="backup">
         <summary>Save and backup</summary>

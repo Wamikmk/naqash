@@ -3,7 +3,7 @@
 // The canvas is driven imperatively by PaintView; Preact only renders the toolbars.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { app, clearPendingOrder, go, ordersOn, repo, updateProfile } from '../runtime';
+import { app, clearPendingOrder, go, ordersOn, reducedMotion, repo, updateProfile } from '../runtime';
 import { orderById } from '../../game/orders';
 import { evaluateRule } from '../../game/grader';
 import { ORDERS } from '../../content/orders';
@@ -28,6 +28,7 @@ import { createAutosave, flushOnHide } from '../../save/autosave';
 import { Sakhtsazi, type BodyResult } from './Sakhtsazi';
 import { gradeLabel, recordRun } from '../../sakhtsazi/logic';
 import { GrandpaTip } from '../GrandpaTip';
+import { haptic, play } from '../../audio/sfx';
 
 // M6: only unlocked moulds are offered (Srinagar ladder and city unlocks, src/game/progression.ts).
 // Until the playtest (dark launch off), every mould is offered as before.
@@ -123,7 +124,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
       <Sakhtsazi
         objectType={obj}
         seed={seed}
-        reducedMotion={profile.settings.reducedMotion}
+        reducedMotion={reducedMotion(profile)}
         onDone={(r) => void made_(r)}
         onBack={() => setStage('mould')}
       />
@@ -231,8 +232,19 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
     const v = new PaintView(host.current!);
     view.current = v;
     v.setPiece(piece.current);
-    v.onCommit = (n: StrokeNode) => edit((d) => addNode(d, n));
-    v.onDocEdit = edit;
+    v.onCommit = (n: StrokeNode) => {
+      play('brush');
+      edit((d) => addNode(d, n));
+    };
+    v.onDocEdit = (fn) => {
+      const before = hist.current.value.nodes.length;
+      edit(fn);
+      // A new stamp gets a soft pluck and a tiny buzz (M8); moves and turns stay quiet.
+      if (hist.current.value.nodes.length > before) {
+        play('stamp');
+        haptic(8);
+      }
+    };
     v.onSelect = setSelected;
     const offHide = flushOnHide(saver.current);
     const onKey = (e: KeyboardEvent) => {
