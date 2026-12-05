@@ -47,9 +47,11 @@ export function Workshop({ profile }: { profile: Profile }) {
             Letters ({availableOrders(profile, ORDERS).filter((o) => profile.bestStars[o.id] === undefined).length} new)
           </button>
         )}
-        <button onClick={() => go('map')} data-testid="map">
-          The old order book{nextCity(profile)?.state.kind === 'ready' ? ' (a family to write to)' : ''}
-        </button>
+        {ordersOn(profile) && (
+          <button onClick={() => go('map')} data-testid="map">
+            The old order book{nextCity(profile)?.state.kind === 'ready' ? ' (a family to write to)' : ''}
+          </button>
+        )}
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 

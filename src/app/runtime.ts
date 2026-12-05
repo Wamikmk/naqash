@@ -34,6 +34,8 @@ export function showcase(pieceId: string) {
 
 // M5 orders are dark launched until the M3 playtest: open the game once with #orders to turn the
 // order board on for this device (#orders-off turns it off). Stored in profile.flags.
+// Everything built after M5 (unlocks, map, notebook, room, and later modules) sits behind the same
+// flag, so the playtest still meets the toy as it was (STATE.md decisions, 2026-12-02 and 2026-12-05).
 export const ORDERS_FLAG = 'ordersPreview';
 export function ordersOn(p: Profile | null): boolean {
   return !!p?.flags[ORDERS_FLAG];

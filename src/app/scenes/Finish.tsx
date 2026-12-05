@@ -3,7 +3,7 @@
 // half way loses nothing: "Continue your piece" brings the player back to painting.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { go, repo, updateProfile } from '../runtime';
+import { go, ordersOn, repo, updateProfile } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
 import { FinishView } from '../../engine/finishView';
@@ -279,7 +279,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
               </div>
             ))}
             <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
-            {!isEmpty(gained) && (
+            {ordersOn(profile) && !isEmpty(gained) && (
               <p class="unlock-note center-text" data-testid="unlocked">New on the bench: {listText(unlockNames(gained))}</p>
             )}
             <div class="footer">

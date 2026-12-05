@@ -3,7 +3,7 @@
 // The canvas is driven imperatively by PaintView; Preact only renders the toolbars.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { app, clearPendingOrder, go, repo, updateProfile } from '../runtime';
+import { app, clearPendingOrder, go, ordersOn, repo, updateProfile } from '../runtime';
 import { orderById } from '../../game/orders';
 import { evaluateRule } from '../../game/grader';
 import { ORDERS } from '../../content/orders';
@@ -29,8 +29,10 @@ import { Sakhtsazi, type BodyResult } from './Sakhtsazi';
 import { gradeLabel, recordRun } from '../../sakhtsazi/logic';
 
 // M6: only unlocked moulds are offered (Srinagar ladder and city unlocks, src/game/progression.ts).
+// Until the playtest (dark launch off), every mould is offered as before.
 const PAINTABLE = Object.keys(SURFACES) as PaintableType[];
 function mouldsFor(profile: Profile): PaintableType[] {
+  if (!ordersOn(profile)) return PAINTABLE;
   const open = PAINTABLE.filter((o) => (profile.unlocked.objects as string[]).includes(o));
   return open.length ? open : ['plate'];
 }
@@ -185,7 +187,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   const [tab, setTab] = useState<EditorTab>(firstTab);
   const [brushKind, setBrushKind] = useState<'fine' | 'vine'>('fine');
   // M6: the tray shows unlocked motifs only; the rest arrive with finished pieces and journeys.
-  const motifs = MOTIFS.filter((m) => profile.unlocked.motifs.includes(m.id));
+  const motifs = ordersOn(profile) ? MOTIFS.filter((m) => profile.unlocked.motifs.includes(m.id)) : MOTIFS;
   const lockedMotifs = MOTIFS.length - motifs.length;
   const [motifId, setMotifId] = useState(motifs.some((m) => m.id === 'rose') ? 'rose' : motifs[0]?.id ?? 'rose');
   const [selected, setSelected] = useState<string | null>(null);
