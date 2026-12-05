@@ -1,5 +1,5 @@
 // Debug gallery (M2): every motif and border drawn by the real renderer, plus a few sample
-// compositions. Open with #gallery in the URL or the link at the bottom of the workshop.
+// compositions. Open with #gallery in the URL (no link in the game, so players never land here).
 // Used to review motif art (and for the Kashmiri reviewer), not part of the game flow.
 
 import { go } from '../runtime';
