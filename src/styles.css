@@ -61,6 +61,12 @@ button.icon { min-width: 48px; font-size: 1.4rem; line-height: 1; padding: 8px; 
 .tab.on { background: var(--wood); color: var(--paper); }
 .footer { display: flex; gap: 10px; margin-top: 10px; }
 .footer .primary { flex: 1; }
+/* On a phone the tools push Finish below the fold, so it stays pinned to the bottom of the screen while painting. */
+.paint.editor .footer {
+  position: sticky; bottom: 0; z-index: 2; margin-top: 4px;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+  background: var(--paper); box-shadow: 0 -8px 10px -8px rgba(60, 35, 15, 0.3);
+}
 .thumb { display: block; margin: 0 auto 6px; }
 .grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
 .grid li { text-align: center; }
