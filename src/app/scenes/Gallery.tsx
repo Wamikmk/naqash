@@ -36,9 +36,9 @@ export function samples(): { title: string; piece: Piece }[] {
     makeMotif({ id: `hz${i}`, motifId: m, x: 0.5 + 0.27 * Math.sin((i * Math.PI) / 4), y: 0.5 - 0.27 * Math.cos((i * Math.PI) / 4), fill: ['rosePink', 'ultramarine', 'vermilion', 'white'][i % 4], scale: 1.05, rot: (i * Math.PI) / 4 }),
   );
   // A pen case lid (Hamadan): an almond row between two vines, mirrored left to right.
-  const penVine = makeMotif({ id: 'pv', motifId: 'vine', x: 0.22, y: 0.5, fill: 'gold', scale: 0.9, rot: Math.PI / 2, sym: { fold: 1, mirror: true }, outline: 'none' });
-  const penBadam = makeMotif({ id: 'pb', motifId: 'badam', x: 0.38, y: 0.5, fill: 'white', scale: 0.85, rot: -Math.PI / 2, sym: { fold: 2, mirror: true }, outline: 'gold' });
-  const penRose = makeMotif({ id: 'pr', motifId: 'rose', x: 0.5, y: 0.5, fill: 'white', scale: 0.95, outline: 'gold' });
+  const penVine = makeMotif({ id: 'pv', motifId: 'vine', x: 0.13, y: 0.5, fill: 'gold', scale: 2.2, rot: Math.PI / 2, sym: { fold: 1, mirror: true }, outline: 'none' });
+  const penBadam = makeMotif({ id: 'pb', motifId: 'badam', x: 0.32, y: 0.5, fill: 'white', scale: 2.4, rot: -Math.PI / 2, sym: { fold: 1, mirror: true }, outline: 'gold' });
+  const penRose = makeMotif({ id: 'pr', motifId: 'rose', x: 0.5, y: 0.5, fill: 'white', scale: 2.9, outline: 'gold' });
   return [
     { title: 'Pen case lid (kalamdan)', piece: galleryPiece('kalamdan', 'vermilion', [{ kind: 'border', id: 'bd', patternId: 'leafChain', band: [0.045, 0.11], color: 'gold' }, penVine, penBadam, penRose]) },
     { title: 'Flower within flower (nested)', piece: galleryPiece('plate', 'lampBlack', [rose, inner]) },
@@ -90,7 +90,7 @@ export function Gallery() {
       <ul class="gal">
         {samples().map((s) => (
           <li key={s.title}>
-            <Thumb piece={s.piece} width={s.piece.objectType === 'kalamdan' ? 420 : s.piece.objectType === 'boxLid' ? 300 : 230} />
+            <Thumb piece={s.piece} width={s.piece.objectType === 'kalamdan' ? 340 : s.piece.objectType === 'boxLid' ? 300 : 230} />
             <strong>{s.title}</strong>
             <button onClick={() => setTurn({ ...s.piece, id: `gallery-3d-${s.title}`, finish: { varnish: 1, polish: 1 } })}>See in 3D</button>
           </li>
