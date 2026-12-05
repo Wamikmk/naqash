@@ -44,7 +44,7 @@ export function Shelf({ profile }: { profile: Profile }) {
   );
 }
 
-export function Thumb({ piece, width = 120 }: { piece: Piece; width?: number }) {
+export function Thumb({ piece, width = 120, label = 'Finished piece' }: { piece: Piece; width?: number; label?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const s = surfaceFor(piece.objectType);
   const h = Math.round(width / s.aspect);
@@ -55,5 +55,5 @@ export function Thumb({ piece, width = 120 }: { piece: Piece; width?: number }) 
     c.height = h * dpr;
     renderFinished(c.getContext('2d')!, piece, { w: width, h, dpr });
   }, [piece, width]);
-  return <canvas ref={ref} class="thumb" style={{ width: `${width}px`, height: `${h}px` }} aria-label="Finished piece" />;
+  return <canvas ref={ref} class="thumb" style={{ width: `${width}px`, height: `${h}px` }} role="img" aria-label={label} />;
 }

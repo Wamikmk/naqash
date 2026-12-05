@@ -120,7 +120,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
         <h2>The base coat</h2>
         <p class="sub">A naqash always starts with one strong colour.</p>
         <div class="body-preview">
-          <Thumb piece={{ ...body, baseColor: base }} width={surfaceFor(obj).shape === 'circle' ? 220 : 300} />
+          <Thumb piece={{ ...body, baseColor: base }} width={surfaceFor(obj).shape === 'circle' ? 220 : 300} label="Base coat preview" />
         </div>
         <p class="sub center-text">Body: {gradeLabel(body.mouldGrade)}</p>
         <Swatches ids={bases.map((b) => b.id)} value={base} onPick={setBaseColor} label="Base coat" />
@@ -266,7 +266,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const symRow = (
     <div class="choice-row sym" aria-label="Symmetry">
       {surface.folds.map((f) => (
-        <button key={f} class={sym.fold === f ? 'chip on' : 'chip'} onClick={() => setSym({ ...sym, fold: f })}>
+        <button key={f} class={sym.fold === f ? 'chip on' : 'chip'} aria-pressed={sym.fold === f} onClick={() => setSym({ ...sym, fold: f })}>
           {f === 1 ? 'No turn' : `${f}-fold`}
         </button>
       ))}
@@ -315,7 +315,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
           <Swatches ids={pigments.map((p) => p.id)} value={color} onPick={setColor} label="Paint colour" />
           <div class="choice-row" aria-label="Brush size">
             {BRUSH_SIZES.map((b) => (
-              <button key={b.id} class={b.width === size ? 'chip on' : 'chip'} onClick={() => setSize(b.width)}>
+              <button key={b.id} class={b.width === size ? 'chip on' : 'chip'} aria-pressed={b.width === size} onClick={() => setSize(b.width)}>
                 <span class="dot" style={{ width: `${Math.max(3, b.width * 600)}px`, height: `${Math.max(3, b.width * 600)}px` }} />
                 {b.label}
               </button>
