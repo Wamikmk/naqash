@@ -5,7 +5,6 @@ import { pigment } from '../content/pigments';
 import { SURFACES, type PaintableType } from '../engine/surfaces';
 
 export function objectLabel(id: string): string {
-  if (id === 'kalamdan') return (SURFACES as Record<string, { label: string }>)[id]?.label ?? 'Pen case (kalamdan)';
   return SURFACES[id as PaintableType]?.label ?? id;
 }
 
