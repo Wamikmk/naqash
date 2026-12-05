@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -23,6 +23,8 @@ export interface Profile {
   draftId?: string; // v2: piece being painted, resumed on return (its record is piece:<draftId>)
   // v4 (M4): Sakhtsazi record. runs >= 1 unlocks the skip; a skipped body uses `best` as mouldGrade.
   sakhtsazi?: { runs: number; best: number };
+  // v5 (M6): pieces ever finished. Drives the Srinagar ladder; never goes down when a piece is removed.
+  finished?: number;
 }
 
 export function defaultProfile(now = Date.now()): Profile {
@@ -35,7 +37,7 @@ export function defaultProfile(now = Date.now()): Profile {
     reputation: { srinagar: 0 },
     unlocked: {
       motifs: ['chinar', 'rose', 'vine'],
-      pigments: ['lampBlack', 'white', 'vermilion', 'green', 'gold'],
+      pigments: ['lampBlack', 'white', 'vermilion', 'green', 'rosePink', 'gold'],
       objects: ['plate', 'boxLid'],
       cities: ['srinagar'],
     },
@@ -75,6 +77,28 @@ export const migrations: Record<number, Migration> = {
   // v3 -> v4 (M4): adds optional `sakhtsazi` ({ runs, best }). A v3 player has made no body yet,
   // so it stays absent; pieces keep their mouldGrade (1 for everything painted before M4).
   3: (o) => o,
+  // v4 -> v5 (M6): unlocks start to apply. Adds `finished` (pieces ever finished, from the shelf)
+  // and rose pink to the pigments (the rose is a starting motif). Before M6 the motif tray and the
+  // mould picker showed everything, so a player who already made something keeps all 12 motifs and
+  // the four moulds they could use: an update never takes a tool away.
+  4: (o) => {
+    const shelf = Array.isArray(o.shelf) ? (o.shelf as unknown[]) : [];
+    const unlocked = (o.unlocked ?? {}) as Record<string, unknown>;
+    const list = (k: string) => (Array.isArray(unlocked[k]) ? (unlocked[k] as string[]) : []);
+    const add = (a: string[], b: string[]) => [...a, ...b.filter((x) => !a.includes(x))];
+    const played = shelf.length > 0 || typeof o.draftId === 'string';
+    const allMotifs = ['chinar', 'rose', 'iris', 'tulip', 'appleBlossom', 'badam', 'sarav', 'zambuk', 'vine', 'bulbul', 'kingfisher', 'arabesque'];
+    return {
+      ...o,
+      finished: shelf.length,
+      unlocked: {
+        ...unlocked,
+        pigments: add(list('pigments'), ['rosePink']),
+        motifs: played ? add(list('motifs'), allMotifs) : list('motifs'),
+        objects: played ? add(list('objects'), ['plate', 'boxLid', 'bauble', 'vaseBand']) : list('objects'),
+      },
+    };
+  },
 };
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {
@@ -105,6 +129,7 @@ export function isProfileShape(p: Profile): boolean {
     typeof p.reputation === 'object' && typeof p.bestStars === 'object' && typeof p.flags === 'object' &&
     (p.draftId === undefined || typeof p.draftId === 'string') &&
     (p.sakhtsazi === undefined ||
-      (typeof p.sakhtsazi === 'object' && typeof p.sakhtsazi.runs === 'number' && typeof p.sakhtsazi.best === 'number'))
+      (typeof p.sakhtsazi === 'object' && typeof p.sakhtsazi.runs === 'number' && typeof p.sakhtsazi.best === 'number')) &&
+    (p.finished === undefined || typeof p.finished === 'number')
   );
 }

@@ -2,6 +2,7 @@ import { go, notify, repo, updateProfile, app, ordersOn } from '../runtime';
 import { availableOrders } from '../../game/orders';
 import { ORDERS } from '../../content/orders';
 import type { Profile } from '../../save/schema';
+import { nextCity } from '../../game/progression';
 
 async function exportBackup(profile: Profile) {
   const ledger = await repo.exportLedger(profile);
@@ -46,6 +47,9 @@ export function Workshop({ profile }: { profile: Profile }) {
             Letters ({availableOrders(profile, ORDERS).filter((o) => profile.bestStars[o.id] === undefined).length} new)
           </button>
         )}
+        <button onClick={() => go('map')} data-testid="map">
+          The old order book{nextCity(profile)?.state.kind === 'ready' ? ' (a family to write to)' : ''}
+        </button>
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 

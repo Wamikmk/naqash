@@ -3,6 +3,7 @@ import { createStore, type AppState, type SceneId } from './store';
 import { SaveRepo, idbKV, requestPersistence } from '../save/repo';
 import { createAutosave } from '../save/autosave';
 import { NewerSaveError, type Profile } from '../save/schema';
+import { withEarnedUnlocks } from '../game/progression';
 
 export const repo = new SaveRepo(idbKV());
 // #gallery opens the debug motif gallery directly (M2).
@@ -52,7 +53,11 @@ export function notify(notice: string) {
 
 export async function boot() {
   try {
-    const { profile, source, error } = await repo.loadProfile();
+    const loaded = await repo.loadProfile();
+    const { source, error } = loaded;
+    // Unlocks earned by older builds or by content added since (ladder rungs, city unlocks) (M6).
+    const profile = withEarnedUnlocks(loaded.profile);
+    if (profile !== loaded.profile) await repo.saveProfile(profile);
     if (source === 'new') await repo.saveProfile(profile);
     const hash = typeof location !== 'undefined' ? location.hash : '';
     if (hash === '#orders' || hash === '#orders-off') {

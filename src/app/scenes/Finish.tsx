@@ -30,6 +30,9 @@ import { ORDERS } from '../../content/orders';
 import { UstadEye } from './Orders';
 import { detectAll } from '../../game/detectors';
 import { notebookPage, type NotebookPage } from '../../content/notebook';
+import { isEmpty, recordFinished } from '../../game/progression';
+import type { Unlock } from '../../content/cities';
+import { listText, unlockNames } from '../unlockText';
 
 interface Verdict { order: Order; grade: GradeResult; line: string; reward: Reward }
 
@@ -73,6 +76,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
   const [done, setDone] = useState<Piece | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [pages, setPages] = useState<NotebookPage[]>([]); // notebook pages found by this piece
+  const [gained, setGained] = useState<Unlock>({});
   const [, bump] = useState(0);
   const surface = surfaceFor(initial.objectType);
 
@@ -156,8 +160,11 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
     // Grandpa's notebook: a pattern found for the first time brings its page back.
     const found = detectAll(finished);
     const fresh = found.filter((id) => !profile.codex.includes(id));
+    // Every finished piece counts towards the Srinagar ladder (M6); new tools are named on the card.
+    setGained(recordFinished(profile).gained);
     updateProfile((p) => {
-      const base = order && v ? applyOrderResult(p, order, v.grade.stars).profile : p;
+      const graded = order && v ? applyOrderResult(p, order, v.grade.stars).profile : p;
+      const base = recordFinished(graded).profile;
       return {
         ...base,
         codex: [...base.codex, ...found.filter((id) => !base.codex.includes(id))],
@@ -272,6 +279,9 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
               </div>
             ))}
             <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
+            {!isEmpty(gained) && (
+              <p class="unlock-note center-text" data-testid="unlocked">New on the bench: {listText(unlockNames(gained))}</p>
+            )}
             <div class="footer">
               <button onClick={() => go('shelf')}>See the shelf</button>
               {verdict ? (

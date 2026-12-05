@@ -28,9 +28,12 @@ import { createAutosave, flushOnHide } from '../../save/autosave';
 import { Sakhtsazi, type BodyResult } from './Sakhtsazi';
 import { gradeLabel, recordRun } from '../../sakhtsazi/logic';
 
-// Until M6 applies object unlocks, every paintable object is offered (as the full motif tray is),
-// so the M3 playtest gets the whole toy. The kalamdan stays for its Hamadan chapter.
-const PAINTABLE: PaintableType[] = ['plate', 'boxLid', 'bauble', 'vaseBand'];
+// M6: only unlocked moulds are offered (Srinagar ladder and city unlocks, src/game/progression.ts).
+const PAINTABLE = Object.keys(SURFACES) as PaintableType[];
+function mouldsFor(profile: Profile): PaintableType[] {
+  const open = PAINTABLE.filter((o) => (profile.unlocked.objects as string[]).includes(o));
+  return open.length ? open : ['plate'];
+}
 
 export function Paint({ profile }: { profile: Profile }) {
   const [draft, setDraft] = useState<Piece | null | undefined>(undefined); // undefined = loading
@@ -57,7 +60,7 @@ export function Paint({ profile }: { profile: Profile }) {
 function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) => void }) {
   // A letter taken on the order board fixes the object (M5).
   const [order] = useState(() => orderById(ORDERS, app.get().pendingOrderId));
-  const objects: PaintableType[] = order ? [order.objectType as PaintableType] : PAINTABLE;
+  const objects: PaintableType[] = order ? [order.objectType as PaintableType] : mouldsFor(profile);
   const [stage, setStage] = useState<'mould' | 'make' | 'base'>('mould');
   const [obj, setObj] = useState<PaintableType>(objects[0]);
   const [body, setBody] = useState<Piece | null>(null);
@@ -181,7 +184,10 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   const pigments = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id));
   const [tab, setTab] = useState<EditorTab>(firstTab);
   const [brushKind, setBrushKind] = useState<'fine' | 'vine'>('fine');
-  const [motifId, setMotifId] = useState('rose');
+  // M6: the tray shows unlocked motifs only; the rest arrive with finished pieces and journeys.
+  const motifs = MOTIFS.filter((m) => profile.unlocked.motifs.includes(m.id));
+  const lockedMotifs = MOTIFS.length - motifs.length;
+  const [motifId, setMotifId] = useState(motifs.some((m) => m.id === 'rose') ? 'rose' : motifs[0]?.id ?? 'rose');
   const [selected, setSelected] = useState<string | null>(null);
   const [color, setColor] = useState(initial.baseColor === 'gold' ? 'white' : 'gold');
   const [size, setSize] = useState<number>(BRUSH_SIZES[1].width);
@@ -339,7 +345,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
       {tab === 'stamp' && (
         <>
           <div class="tray" role="radiogroup" aria-label="Motifs">
-            {MOTIFS.map((m) => (
+            {motifs.map((m) => (
               <button
                 key={m.id}
                 role="radio"
@@ -357,6 +363,9 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
               </button>
             ))}
           </div>
+          {lockedMotifs > 0 && !selectedNode && (
+            <p class="sub hint" data-testid="locked-motifs">{lockedMotifs} more motifs wait in Grandpa's notebook. Finish pieces and open new cities to find them.</p>
+          )}
           <p class="sub hint">{selectedNode ? selectedHint(selectedNode.motifId, !!selectedNode.parentId) : stampHint(motifId)}</p>
           <Swatches
             ids={pigments.map((p) => p.id)}

@@ -236,10 +236,10 @@ describe('grade', () => {
 
 describe('save v4', () => {
   it('migrates a v3 save without a Sakhtsazi record', () => {
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(4);
     const { sakhtsazi: _s, ...v3 } = { ...defaultProfile(), version: 3, coins: 7, draftId: 'p1' };
     const out = migrate(v3);
-    expect(out.version).toBe(4);
+    expect(out.version).toBe(SAVE_VERSION);
     expect(out.coins).toBe(7);
     expect(out.draftId).toBe('p1');
     expect(out.sakhtsazi).toBeUndefined();

@@ -157,3 +157,21 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .notebook-page p { margin: 4px 0 0; font-style: italic; }
 .ustad-eye .grandpa { font-style: italic; font-size: 1.05rem; margin: 8px 0; }
 .ustad-eye .brief { text-align: left; display: inline-block; }
+
+/* Silk Road map (M6) */
+.silk-road { width: 100%; height: auto; margin: 10px 0; }
+.silk-road .parchment { fill: #eadcbf; stroke: #c9b48a; stroke-width: 2; }
+.silk-road .road { fill: none; stroke: var(--wood); stroke-width: 2; stroke-dasharray: 5 5; opacity: 0.7; }
+.silk-road .city circle { fill: #b9ab93; stroke: var(--wood); stroke-width: 1.5; }
+.silk-road .city.open circle { fill: var(--vermilion); }
+.silk-road .city.ready circle { fill: var(--gold); stroke-width: 3; }
+.silk-road .city.near circle { fill: #e9d9a6; }
+.silk-road .city text { font-size: 12px; fill: var(--ink); }
+.silk-road .city.hidden text { fill: var(--muted); }
+.cities { list-style: none; padding: 0; display: grid; gap: 12px; }
+.city-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1.5px solid #d8ccb8; border-radius: 12px; background: #fbf7ef; }
+.city-card.hidden { opacity: 0.6; }
+.city-card small { color: var(--muted); }
+.city-card .need { color: var(--wood); }
+.city-card button { margin-top: 6px; }
+.unlock-note { color: var(--wood); font-weight: bold; }
