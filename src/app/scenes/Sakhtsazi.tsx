@@ -1,6 +1,8 @@
 // Sakhtsazi (M4): the body is made before it is painted. Seven short steps, about a minute in
 // all, never more than 90 seconds: each step's "Next" unlocks early at its threshold, and always
-// once its time budget runs out. The canvas is driven by SakhtsaziView; Preact renders the text.
+// once its time budget runs out. Until then a visible "Skip this step" lets a player move on at
+// once (the grade counts only what they did), so nobody waits on a timer they cannot see.
+// The canvas is driven by SakhtsaziView; Preact renders the text.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SakhtsaziView } from '../../sakhtsazi/view';
@@ -30,6 +32,7 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
   const [progress, setProgress] = useState(0);
   const [overBudget, setOverBudget] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [finishing, setFinishing] = useState(false); // dry or saw is ending by itself after a nudge
   const [result, setResult] = useState<BodyResult | null>(null);
   const step = STEPS[i];
 
@@ -48,6 +51,7 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
     if (!v || result) return;
     setOverBudget(false);
     setCompleted(false);
+    setFinishing(false);
     v.setStep(step.id);
     let auto = 0;
     v.onDone = () => {
@@ -73,7 +77,7 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
   function next() {
     // Stopping the saw short still parts the halves, and the mould still dries: those steps end
     // by themselves a moment later.
-    if (!completed && view.current?.nudge()) return;
+    if (!completed && view.current?.nudge()) return setFinishing(true);
     advance(step.id);
   }
 
@@ -127,9 +131,12 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
         <span style={{ width: `${pct}%` }} />
       </div>
       <div class="footer">
-        <button class="primary" onClick={next} disabled={!canNext || completed} data-testid="sak-next">
-          {completed ? 'Done!' : canNext ? (i + 1 < STEPS.length ? 'Next' : 'Finish the body') : `Keep going (${pct}%)`}
+        <button class="primary" onClick={next} disabled={!canNext || completed || finishing} data-testid="sak-next">
+          {completed ? 'Done!' : finishing ? (step.id === 'dry' ? 'Drying in the sun...' : 'Sawing...') : canNext ? (i + 1 < STEPS.length ? 'Next' : 'Finish the body') : `Keep going (${pct}%)`}
         </button>
+        {!canNext && !completed && !finishing && (
+          <button onClick={next} data-testid="sak-skip">Skip this step</button>
+        )}
       </div>
     </section>
   );
