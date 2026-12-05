@@ -28,6 +28,8 @@ import { feedbackLine } from '../../game/feedback';
 import { applyOrderResult, type Reward } from '../../game/economy';
 import { ORDERS } from '../../content/orders';
 import { UstadEye } from './Orders';
+import { detectAll } from '../../game/detectors';
+import { notebookPage, type NotebookPage } from '../../content/notebook';
 
 interface Verdict { order: Order; grade: GradeResult; line: string; reward: Reward }
 
@@ -70,6 +72,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
   const [gilding, setGilding] = useState(false);
   const [done, setDone] = useState<Piece | null>(null);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [pages, setPages] = useState<NotebookPage[]>([]); // notebook pages found by this piece
   const [, bump] = useState(0);
   const surface = surfaceFor(initial.objectType);
 
@@ -150,16 +153,21 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
       v = { order, grade, line, reward: applyOrderResult(profile, order, grade.stars).reward };
     }
     await repo.savePiece(finished);
+    // Grandpa's notebook: a pattern found for the first time brings its page back.
+    const found = detectAll(finished);
+    const fresh = found.filter((id) => !profile.codex.includes(id));
     updateProfile((p) => {
       const base = order && v ? applyOrderResult(p, order, v.grade.stars).profile : p;
       return {
         ...base,
+        codex: [...base.codex, ...found.filter((id) => !base.codex.includes(id))],
         draftId: undefined,
         shelf: base.shelf.includes(finished.id) ? base.shelf : [...base.shelf, finished.id],
         coins: base.coins + FINISH_COINS,
       };
     });
     setVerdict(v);
+    setPages(fresh.map(notebookPage).filter((x): x is NotebookPage => !!x));
     setDone(finished);
     setStep('reveal');
   }
@@ -253,6 +261,16 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
           <h2>Finished!</h2>
           <ShowcaseView piece={done} reducedMotion={reduced}>
             {verdict && <UstadEye {...verdict} mode={profile.settings.mode} />}
+            {pages.map((pg) => (
+              <div class="notebook-page" key={pg.id} data-testid="notebook-page">
+                <small>New notebook page</small>
+                <strong>
+                  {pg.name}
+                  {pg.english && <em> ({pg.english})</em>}
+                </strong>
+                <p>"{pg.page}"</p>
+              </div>
+            ))}
             <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
             <div class="footer">
               <button onClick={() => go('shelf')}>See the shelf</button>

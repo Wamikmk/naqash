@@ -8,13 +8,14 @@ import { SURFACES, type PaintableType } from '../engine/surfaces';
 import { motifDef } from '../motifs/registry';
 import { pigment } from '../content/pigments';
 import { DETECTORS, type Detector } from './detectors';
+import { notebookPage } from '../content/notebook';
 
 export type Rule =
   | { type: 'baseColor'; anyOf: PigmentId[] }
   | { type: 'hasMotif'; motifId: string; min: number }
   | { type: 'hasBorder' }
   | { type: 'symmetry'; minFold: number }
-  | { type: 'composition'; id: string } // codex detector id (detectors arrive in M6)
+  | { type: 'composition'; id: string } // notebook detector id (src/game/detectors.ts)
   | { type: 'coverage'; min: number; max: number } // fraction of the paintable face, 0..1
   | { type: 'contrast' }; // motif fills stand out from the base colour
 
@@ -99,8 +100,10 @@ export function describeRule(r: Rule): string {
       return 'A border round the edge';
     case 'symmetry':
       return `A pattern that turns ${FOLD_WORD[r.minFold] ?? r.minFold} times or more`;
-    case 'composition':
-      return `The ${r.id} pattern`;
+    case 'composition': {
+      const pg = notebookPage(r.id);
+      return pg ? `${pg.name}: ${pg.brief}` : `The ${r.id} pattern`;
+    }
     case 'coverage':
       return `Paint between ${Math.round(r.min * 100)}% and ${Math.round(r.max * 100)}% of the face`;
     case 'contrast':

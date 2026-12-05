@@ -12,8 +12,9 @@ import type { Mode } from '../save/schema';
 import type { Order, Rule } from './orders';
 import { describeRule } from './orders';
 import { DETECTORS, type Detector } from './detectors';
+import { visibleCopies, motifTotal } from './count';
 import { contains, surfaceFor, toPhys, type Surface } from '../engine/surfaces';
-import { applyMat, expandPoint, symmetryMatrices } from '../engine/symmetry';
+import { applyMat, symmetryMatrices } from '../engine/symmetry';
 import { MOTIF_R } from '../engine/motifOps';
 import { vineLeafLen } from '../engine/vine';
 import { pigmentCss } from '../content/pigments';
@@ -37,29 +38,8 @@ export interface GradeResult {
 
 // ---------- Helpers over the graph ----------
 
-const SAME_SPOT = 0.006; // physical units: copies closer than this are one visible motif
-
-// Visible copies of a motif node, in physical coords. Copies that land on the same spot (a motif
-// at the centre of a 6-fold pattern) count once, because that is what the player sees.
-export function visibleCopies(s: Surface, n: MotifNode): [number, number][] {
-  const out: [number, number][] = [];
-  for (const [x, y] of expandPoint(s, n.sym, n.x, n.y)) {
-    const p = toPhys(s, x, y);
-    if (!out.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < SAME_SPOT)) out.push(p);
-  }
-  return out;
-}
-
-// How many of a motif the player can see. A vine counts both stamped vines and vine-brush stems.
-export function motifTotal(piece: Piece, motifId: string): number {
-  const s = surfaceFor(piece.objectType);
-  let k = 0;
-  for (const n of piece.nodes) {
-    if (n.kind === 'motif' && n.motifId === motifId) k += visibleCopies(s, n).length;
-    else if (motifId === 'vine' && n.kind === 'stroke' && n.tool === 'vine') k += symmetryMatrices(n.sym).length;
-  }
-  return k;
-}
+// Counting visible copies lives in count.ts (shared with the notebook detectors).
+export { visibleCopies, motifTotal } from './count';
 
 // CIELAB distance between two pigments. Pigment pairs below CONTRAST_DE read as one colour
 // (same pigment 0, ochre on gold 8, white on silver 21); every other pair is 41 or more.

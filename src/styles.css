@@ -152,5 +152,8 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .ustad-eye { text-align: center; border: 2px solid var(--gold); border-radius: 14px; padding: 10px 14px; margin: 10px 0; background: #fbf6ea; }
 .ustad-eye h3 { margin: 0 0 4px; color: var(--wood); }
 .ustad-eye .stars { font-size: 2rem; }
+.notebook-page { text-align: center; border: 1px dashed var(--wood); border-radius: 12px; padding: 8px 14px; margin: 10px 0; background: #fdfaf2; }
+.notebook-page small { display: block; color: var(--wood); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.72rem; }
+.notebook-page p { margin: 4px 0 0; font-style: italic; }
 .ustad-eye .grandpa { font-style: italic; font-size: 1.05rem; margin: 8px 0; }
 .ustad-eye .brief { text-align: left; display: inline-block; }
