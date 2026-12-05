@@ -9,6 +9,8 @@ import type { Piece } from '../../game/types';
 import { surfaceFor } from '../../engine/surfaces';
 import { Thumb } from './Shelf';
 import { canShareFiles, savePicture } from '../../showcase/exportPng';
+import { shareCard } from '../../game/shareText';
+import { findOrder } from '../../game/board';
 
 type Stage = 'loading' | 'ready' | 'flat';
 
@@ -38,7 +40,7 @@ export function ShowcaseView({ piece, reducedMotion, children }: { piece: Piece;
   async function save(viaShare: boolean) {
     setBusy(true);
     try {
-      const how = await savePicture(piece, viaShare);
+      const how = await savePicture(piece, viaShare, shareCard(piece, findOrder(piece.orderId)));
       if (how === 'downloaded') notify('Picture saved to your downloads.');
     } catch (e) {
       if ((e as Error).name !== 'AbortError') notify('Could not save the picture.');

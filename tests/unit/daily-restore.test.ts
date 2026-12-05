@@ -104,3 +104,17 @@ describe("Grandpa's lost works (M9)", () => {
     expect(restoreScore(galleryPiece('boxLid', w.baseColor, w.nodes), w)).toBe(0);
   });
 });
+
+describe('share card (M9)', () => {
+  it('names the object, and for a letter who it was for and its stars', async () => {
+    const { shareCard } = await import('../../src/game/shareText');
+    const order = RESTORE_ORDERS[0];
+    const piece = { ...galleryPiece(order.objectType, "vermilion", []), grade: { stars: 2 } } as never;
+    const withOrder = shareCard(piece, order);
+    expect(withOrder.title).toContain(order.patron);
+    expect(withOrder.stars).toBe(2);
+    const free = shareCard(piece);
+    expect(free.title).not.toContain(' for ');
+    expect(free.stars).toBeUndefined();
+  });
+});

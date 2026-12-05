@@ -4,10 +4,11 @@
 import type { Piece } from '../game/types';
 import { renderFinished } from '../engine/finish';
 import { surfaceFor } from '../engine/surfaces';
+import type { ShareCard } from '../game/shareText';
 
 export const EXPORT_H = 1200; // height of the object in the picture, px
 
-export function exportCanvas(piece: Piece, objH = EXPORT_H): HTMLCanvasElement {
+export function exportCanvas(piece: Piece, objH = EXPORT_H, card?: ShareCard): HTMLCanvasElement {
   const s = surfaceFor(piece.objectType);
   const objW = Math.round(objH * s.aspect);
   const pad = Math.round(objH * 0.12);
@@ -35,6 +36,21 @@ export function exportCanvas(piece: Piece, objH = EXPORT_H): HTMLCanvasElement {
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(`Naqash · painted ${new Date(piece.updatedAt || piece.createdAt).toLocaleDateString()}`, c.width - pad, c.height - foot * 0.6);
+  // Share card (M9): the piece's name, and its stars when it answered a letter.
+  if (card) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#4a2f1b';
+    ctx.font = `${Math.round(objH * 0.038)}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(card.title, pad, c.height - foot * 0.6, c.width * 0.55);
+    if (card.stars) {
+      ctx.font = `${Math.round(objH * 0.05)}px Georgia, serif`;
+      ctx.textAlign = 'right';
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i < card.stars ? '#c9a227' : '#d8ccb8';
+        ctx.fillText('★', c.width - pad - (2 - i) * objH * 0.055, pad * 0.7);
+      }
+    }
+  }
   return c;
 }
 
@@ -49,8 +65,8 @@ export function pngBlob(c: HTMLCanvasElement): Promise<Blob> {
 
 // Save the picture: download where possible. On phones that can share files (iOS Safari, Android
 // Chrome) the share sheet offers "Save image" too.
-export async function savePicture(piece: Piece, share = false): Promise<'shared' | 'downloaded'> {
-  const blob = await pngBlob(exportCanvas(piece));
+export async function savePicture(piece: Piece, share = false, card?: ShareCard): Promise<'shared' | 'downloaded'> {
+  const blob = await pngBlob(exportCanvas(piece, EXPORT_H, card));
   const name = exportFileName(piece);
   if (share) {
     const file = new File([blob], name, { type: 'image/png' });
