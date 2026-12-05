@@ -1,16 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import {
   allGold,
+  assistedLevel,
   CoverageGrid,
   glintPoints,
   goldSequence,
   motifCount,
+  POLISH_MIN,
   POLISH_PER_UNIT,
   POLISH_RADIUS,
   renderFinished,
   setAllGold,
   settle,
   VARNISH_AUTO,
+  VARNISH_MIN,
   VARNISH_RADIUS,
 } from '../../src/engine/finish';
 import { SURFACES, surfaceFor, contains } from '../../src/engine/surfaces';
@@ -195,5 +198,16 @@ describe('a finished piece saves and loads intact', () => {
     expect(back?.finish).toEqual({ varnish: 1, polish: 0.74 });
     expect(back?.objectType).toBe('vaseBand');
     expect((back?.nodes[0] as MotifNode).outline).toBe('gold');
+  });
+});
+
+describe('assisted finish ("Do it for me")', () => {
+  it('moves on at the unlock level, keeps more if already rubbed, never counts as a full finish', () => {
+    expect(assistedLevel(0, VARNISH_MIN)).toBe(VARNISH_MIN);
+    expect(assistedLevel(0.2, POLISH_MIN)).toBe(POLISH_MIN);
+    expect(assistedLevel(0.47, 0.4)).toBe(0.47);
+    expect(assistedLevel(0.123, 0.1)).toBe(0.12);
+    expect(assistedLevel(0, VARNISH_MIN)).toBeLessThan(1);
+    expect(assistedLevel(2, 0.5)).toBe(1);
   });
 });

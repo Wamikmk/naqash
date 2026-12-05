@@ -10,6 +10,7 @@ import { FinishView } from '../../engine/finishView';
 import { docOf, withDoc } from '../../engine/graph';
 import {
   allGold,
+  assistedLevel,
   goldSequence,
   motifCount,
   POLISH_AUTO,
@@ -235,6 +236,11 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
             <button class="primary" onClick={() => next()} disabled={progress < min} data-testid="next">
               {progress < min ? `Keep going (${pct}%)` : step === 'varnish' ? 'Next: polish' : 'Reveal it'}
             </button>
+            {progress < min && (
+              <button onClick={() => next(assistedLevel(progress, min))} data-testid="assist">
+                {step === 'varnish' ? 'Varnish it for me' : 'Polish it for me'}
+              </button>
+            )}
           </div>
           {progress >= min && progress < (step === 'varnish' ? VARNISH_AUTO : POLISH_AUTO) && (
             <p class="sub hint">{step === 'varnish' ? 'The bare patches stay matt.' : 'More rubbing, more shine.'}</p>

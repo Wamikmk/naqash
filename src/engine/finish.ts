@@ -126,6 +126,14 @@ export function settle(cov: number, auto: number): number {
   return Math.round(Math.max(0, Math.min(1, cov)) * 100) / 100;
 }
 
+// "Do it for me" on the varnish and polish steps: a player who can't or won't rub (keyboard or
+// switch access, a stuck kid) still moves on with a varnished, polished piece, at the level where
+// Next unlocks, or what they already rubbed if that is more. Only a fully rubbed finish (1) counts
+// as clean craft for Ustad's Eye, so rubbing still pays.
+export function assistedLevel(cov: number, min: number): number {
+  return Math.round(Math.min(1, Math.max(min, cov)) * 100) / 100;
+}
+
 // ---------- The finished look ----------
 
 // Varnish: an amber film, as old copal and amber varnish warmed every colour under it.
