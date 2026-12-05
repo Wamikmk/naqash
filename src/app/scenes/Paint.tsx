@@ -177,6 +177,8 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const [sym, setSym] = useState<Symmetry>(surface.defaultSym);
   const [guides, setGuides] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // A blank piece can still be finished (a plain coat is a choice), but only on a second tap.
+  const [confirmBlank, setConfirmBlank] = useState(false);
 
   function apply(doc: Doc) {
     piece.current = withDoc(piece.current, doc);
@@ -236,6 +238,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   // Painting is done: on to the finishing bench (gold, varnish, polish, reveal). The piece stays
   // the draft until the reveal puts it on the shelf.
   async function finish() {
+    if (piece.current.nodes.length === 0 && !confirmBlank) return setConfirmBlank(true);
     await saver.current.flush();
     await repo.savePiece({ ...piece.current, finish: { varnish: 0, polish: 0 }, updatedAt: Date.now() });
     go('finish');
@@ -253,6 +256,10 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const met = order ? order.brief.filter((r) => evaluateRule(piece.current, r).pass).length : 0;
   const h = hist.current;
   const strokes = piece.current.nodes.length;
+  // Painting something clears the blank-piece check, so a later Clear asks again.
+  useEffect(() => {
+    if (strokes > 0) setConfirmBlank(false);
+  }, [strokes]);
   const selectedNode = selected ? findMotif(piece.current, selected) : undefined;
   const borders = piece.current.nodes.filter((n): n is BorderNode => n.kind === 'border');
   const band = nextBand(surface, borders);
@@ -416,7 +423,9 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
 
       <div class="footer">
         <button onClick={() => edit(clearNodes)} disabled={strokes === 0}>Clear</button>
-        <button class="primary" onClick={() => void finish()} data-testid="finish">Finish piece</button>
+        <button class="primary" onClick={() => void finish()} data-testid="finish">
+          {strokes === 0 && confirmBlank ? 'Nothing painted yet. Tap again to finish it plain' : 'Finish piece'}
+        </button>
       </div>
       <button class="link" onClick={() => void discard()}>
         {confirmDiscard ? 'Tap again to throw this piece away' : 'Discard this piece'}
