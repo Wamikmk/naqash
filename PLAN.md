@@ -6,10 +6,11 @@ How each slice ships: own branch, `npm test` + `npm run build` pass, new logic g
 
 Hard limits: free static Cloudflare Worker only (no KV, D1, R2 or paid features). No new npm dependencies (the PWA is hand-written instead of vite-plugin-pwa). Kid-safe rules (SPEC 3.4) and story rules (STORY.md 8) bind every slice.
 
-## Slice 1. M5 close: letters for everyone
-- Remove the `#orders` dark launch. The Letters button shows for every player (fix 3 from the play-test).
-- Letters of a city show once that city is open (slice 2). The letters themselves are written in the fix thread (4 cities).
-- Not done here: grader threshold tuning and the playtest, which need real players.
+## Slice 1. M5 close: dropped for now
+- The `#orders` dark launch stays. Wamik's settled decision (STATE.md, 2026-12-02) is that the M3 playtest meets the toy as it was, and he parked fix 3 (letters for everyone) until then.
+- So every system built after M5 (unlocks, map, notebook room, tips, fact cards, sounds, daily letter, restore puzzles) sits behind the same `#orders` preview. Open the game once with `#orders` to see it all; `#orders-off` hides it again.
+- Exceptions that are live for everyone, because they only make the toy safer or calmer: the Shagird break nudge, honouring the device's reduced-motion setting, the notebook button (its pages already appear on the reveal card), and the offline app and credits page (M10).
+- Turning the preview on for everyone is one line in `ordersOn()` in src/app/runtime.ts, after the playtest.
 
 ## Slice 2. M6a: Silk Road map, unlocks, coin economy
 - `src/content/cities.ts`: 5 cities in route order with their chapter name, the unlock each gives, and what opens them.
