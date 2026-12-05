@@ -15,7 +15,10 @@ async function exportBackup(profile: Profile) {
 
 async function importBackup(file: File) {
   try {
-    const profile = await repo.importLedger(JSON.parse(await file.text()));
+    const raw = JSON.parse(await file.text());
+    // Restoring replaces every piece and coin on this device, so ask first.
+    if (!window.confirm('Restore this backup? It replaces all pieces and coins on this device. Download a backup first if you want to keep them.')) return;
+    const profile = await repo.importLedger(raw);
     app.set((s) => ({ ...s, profile, notice: 'Backup restored.' }));
   } catch (e) {
     notify((e as Error).message);
@@ -71,7 +74,9 @@ export function Workshop({ profile }: { profile: Profile }) {
             type="file"
             accept="application/json,.json"
             onChange={(e) => {
-              const f = (e.currentTarget as HTMLInputElement).files?.[0];
+              const input = e.currentTarget as HTMLInputElement;
+              const f = input.files?.[0];
+              input.value = ''; // so picking the same file again (after Cancel) still fires
               if (f) void importBackup(f);
             }}
           />

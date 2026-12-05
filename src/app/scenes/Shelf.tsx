@@ -16,6 +16,8 @@ export function Shelf({ profile }: { profile: Profile }) {
   }, [profile.shelf.length]);
 
   async function remove(id: string) {
+    // A removed piece is gone for good (no undo, no trash), so ask first.
+    if (!window.confirm('Remove this piece from your shelf? It cannot be brought back.')) return;
     await repo.deletePiece(id);
     updateProfile((p) => ({ ...p, shelf: p.shelf.filter((x) => x !== id) }));
   }
