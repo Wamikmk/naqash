@@ -9,6 +9,7 @@ import { motifDef } from '../motifs/registry';
 import { pigment } from '../content/pigments';
 import { DETECTORS, type Detector } from './detectors';
 import { notebookPage } from '../content/notebook';
+import { restoreWork } from '../content/restores';
 
 export type Rule =
   | { type: 'baseColor'; anyOf: PigmentId[] }
@@ -17,10 +18,11 @@ export type Rule =
   | { type: 'symmetry'; minFold: number }
   | { type: 'composition'; id: string } // notebook detector id (src/game/detectors.ts)
   | { type: 'coverage'; min: number; max: number } // fraction of the paintable face, 0..1
-  | { type: 'contrast' }; // motif fills stand out from the base colour
+  | { type: 'contrast' } // motif fills stand out from the base colour
+  | { type: 'restore'; id: string; min: number }; // M9: match a faded original (src/content/restores.ts), 0..1
 
 export type RuleType = Rule['type'];
-export const RULE_TYPES: readonly RuleType[] = ['baseColor', 'hasMotif', 'hasBorder', 'symmetry', 'composition', 'coverage', 'contrast'];
+export const RULE_TYPES: readonly RuleType[] = ['baseColor', 'hasMotif', 'hasBorder', 'symmetry', 'composition', 'coverage', 'contrast', 'restore'];
 
 export interface Order {
   id: string; // stored in saves (piece.orderId, profile.bestStars): never rename
@@ -71,6 +73,13 @@ export function validateOrder(o: Order, detectors: Record<string, Detector> = DE
       case 'coverage':
         if (!(r.min >= 0 && r.max <= 1 && r.min < r.max)) at('coverage needs 0 <= min < max <= 1');
         break;
+      case 'restore': {
+        const w = restoreWork(r.id);
+        if (!w) at(`no restore work ${r.id}`);
+        else if (w.objectType !== o.objectType) at(`restore ${r.id} is a ${w.objectType}`);
+        if (!(r.min > 0 && r.min <= 1)) at('restore min must be in (0, 1]');
+        break;
+      }
       case 'hasBorder':
       case 'contrast':
         break;
@@ -108,6 +117,8 @@ export function describeRule(r: Rule): string {
       return `Paint between ${Math.round(r.min * 100)}% and ${Math.round(r.max * 100)}% of the face`;
     case 'contrast':
       return 'Motifs that stand out from the base';
+    case 'restore':
+      return r.min >= 0.85 ? 'Every motif back in its place' : 'Most of the old design back in its place';
   }
 }
 

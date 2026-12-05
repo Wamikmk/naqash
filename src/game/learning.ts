@@ -66,7 +66,8 @@ export function markFactSeen(p: Profile, id: string): Profile {
 // Break nudge (SPEC 3.4): Shagird only, after 30 minutes of play this session, shown once a
 // session. Play time counts only while the page is visible.
 export const BREAK_AFTER_MS = 30 * 60 * 1000;
-export const BREAK_LINE = 'You have painted a long time. Grandpa is making chai. Rest your eyes, and come back whenever you like.';
+// Grandpa's line from STORY.md section 5.
+export const BREAK_LINE = 'Even varnish needs to rest. Go and look at the sky, then come back with fresh eyes.';
 
 export function breakDue(activeMs: number, mode: Mode, alreadyShown: boolean): boolean {
   return mode === 'shagird' && !alreadyShown && activeMs >= BREAK_AFTER_MS;

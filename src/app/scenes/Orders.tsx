@@ -5,13 +5,13 @@ import { useState } from 'preact/hooks';
 import { go, notify, takeOrder } from '../runtime';
 import type { Profile } from '../../save/schema';
 import type { Piece } from '../../game/types';
-import { availableOrders, describeRule, type Order } from '../../game/orders';
+import { describeRule, type Order } from '../../game/orders';
 import { evaluateRule, type GradeResult, type RuleResult } from '../../game/grader';
 import type { Reward } from '../../game/economy';
-import { ORDERS } from '../../content/orders';
+import { board } from '../../game/board';
 import { SURFACES, type PaintableType } from '../../engine/surfaces';
 
-const CITY: Record<string, string> = { srinagar: 'Srinagar', hamadan: 'Hamadan', samarkand: 'Samarkand', yarkand: 'Yarkand', paris: 'Paris' };
+const CITY: Record<string, string> = { srinagar: 'Srinagar', hamadan: 'Hamadan', samarkand: 'Samarkand', yarkand: 'Yarkand', paris: 'Paris', window: 'At the window' };
 
 export function Stars({ n, of = 3 }: { n: number; of?: number }) {
   return (
@@ -24,8 +24,14 @@ export function Stars({ n, of = 3 }: { n: number; of?: number }) {
 }
 
 export function Orders({ profile }: { profile: Profile }) {
-  const list = availableOrders(profile, ORDERS);
-  const [open, setOpen] = useState<string | null>(list[0]?.id ?? null);
+  const b = board(profile);
+  // M9: today's visitor at the window first, then the city letters, then Grandpa's lost works.
+  const sections: { title?: string; sub?: string; list: Order[] }[] = [
+    { title: 'At the window today', sub: 'A small letter from a neighbour. A gift, not a debt: tomorrow brings another.', list: [b.daily] },
+    { list: b.letters },
+    ...(b.restores.length ? [{ title: 'Grandpa’s lost works', sub: 'Old pieces worn by time. Paint each motif back on its faded shadow.', list: b.restores }] : []),
+  ];
+  const [open, setOpen] = useState<string | null>(b.letters[0]?.id ?? b.daily.id);
 
   function take(o: Order) {
     if (profile.draftId) return notify('Finish or discard the piece on your bench first.');
@@ -37,9 +43,12 @@ export function Orders({ profile }: { profile: Profile }) {
       <button class="back" onClick={() => go('workshop')}>Back</button>
       <h2>Letters</h2>
       <p class="sub">Patrons write to the workshop. Take a letter and make what they ask for.</p>
-      {list.length === 0 && <p class="sub">No letters yet.</p>}
-      <ul class="letters">
-        {list.map((o) => {
+      {sections.map((sec, k) => (
+      <div key={k} class="letter-section">
+      {sec.title && <h3>{sec.title}</h3>}
+      {sec.sub && <p class="sub">{sec.sub}</p>}
+      <ul class="letters" data-testid={k === 0 ? 'daily' : undefined}>
+        {sec.list.map((o) => {
           const best = profile.bestStars[o.id];
           const isOpen = open === o.id;
           return (
@@ -64,6 +73,8 @@ export function Orders({ profile }: { profile: Profile }) {
           );
         })}
       </ul>
+      </div>
+      ))}
     </section>
   );
 }

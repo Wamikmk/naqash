@@ -52,6 +52,10 @@ export const LINES: Bank = {
     shagird: ['Good flowers. Look at how much space is painted and how much is empty.'],
     ustad: ['Mind the balance of painted and empty ground. Too full chokes, too empty starves.'],
   },
+  'miss:restore': {
+    shagird: ['Look closely at the faded lines. Put each flower back on its shadow.'],
+    ustad: ['Trace what was there before. Each motif has its place, and the old piece remembers it.'],
+  },
   'miss:contrast': {
     shagird: ['The flowers hide in the ground. Pick colours that stand out.'],
     ustad: ['Your motifs sink into the ground. A flower needs a colour unlike the one it stands on.'],

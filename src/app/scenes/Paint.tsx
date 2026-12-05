@@ -4,9 +4,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { app, clearPendingOrder, go, ordersOn, reducedMotion, repo, updateProfile } from '../runtime';
-import { orderById } from '../../game/orders';
+import { findOrder, restoreFor } from '../../game/board';
 import { evaluateRule } from '../../game/grader';
-import { ORDERS } from '../../content/orders';
 import { BriefList } from './Orders';
 import type { Profile } from '../../save/schema';
 import { newId, type Piece, type StrokeNode, type Symmetry } from '../../game/types';
@@ -63,7 +62,7 @@ export function Paint({ profile }: { profile: Profile }) {
 // keeps it: "Continue your piece" opens it in the editor (base coat is a tab there too).
 function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) => void }) {
   // A letter taken on the order board fixes the object (M5).
-  const [order] = useState(() => orderById(ORDERS, app.get().pendingOrderId));
+  const [order] = useState(() => findOrder(app.get().pendingOrderId));
   const objects: PaintableType[] = order ? [order.objectType as PaintableType] : mouldsFor(profile);
   const [stage, setStage] = useState<'mould' | 'make' | 'base'>('mould');
   const [obj, setObj] = useState<PaintableType>(objects[0]);
@@ -207,6 +206,9 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   const lockedMotifs = MOTIFS.length - motifs.length;
   const [motifId, setMotifId] = useState(motifs.some((m) => m.id === 'rose') ? 'rose' : motifs[0]?.id ?? 'rose');
   const [selected, setSelected] = useState<string | null>(null);
+  // M9: a restore puzzle shows Grandpa's faded original over the piece, until hidden.
+  const work = restoreFor(findOrder(initial.orderId));
+  const [ghostOn, setGhostOn] = useState(true);
   const [color, setColor] = useState(initial.baseColor === 'gold' ? 'white' : 'gold');
   const [size, setSize] = useState<number>(BRUSH_SIZES[1].width);
   const [sym, setSym] = useState<Symmetry>(surface.defaultSym);
@@ -279,6 +281,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   useLayoutEffect(() => view.current?.setBrush({ color, width: size }), [color, size]);
   useLayoutEffect(() => view.current?.setStamp({ motifId, fill: color, outline: 'none', scale: 1 }), [motifId, color]);
   useLayoutEffect(() => view.current?.setSymmetry(sym), [sym]);
+  useLayoutEffect(() => view.current?.setGhost(work && ghostOn ? work.nodes : null), [ghostOn]);
   useLayoutEffect(() => view.current?.setGuides(guides), [guides]);
 
   // Painting is done: on to the finishing bench (gold, varnish, polish, reveal). The piece stays
@@ -298,7 +301,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
     onDiscard();
   }
 
-  const order = orderById(ORDERS, initial.orderId);
+  const order = findOrder(initial.orderId);
   const met = order ? order.brief.filter((r) => evaluateRule(piece.current, r).pass).length : 0;
   const h = hist.current;
   const strokes = piece.current.nodes.length;
@@ -343,6 +346,11 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
       )}
 
       <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="paint-canvas" />
+      {work && (
+        <button class="link" onClick={() => setGhostOn(!ghostOn)} data-testid="ghost-toggle">
+          {ghostOn ? 'Hide the old lines' : 'Show the old lines'}
+        </button>
+      )}
 
       <div class="tabs" role="tablist">
         {(['brush', 'stamp', 'border', 'base'] as const).map((t) => (

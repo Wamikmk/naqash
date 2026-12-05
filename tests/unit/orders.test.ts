@@ -214,6 +214,7 @@ describe('every rule type is covered', () => {
       { type: 'composition', id: 'hazara' },
       { type: 'coverage', min: 0.3, max: 0.6 },
       { type: 'contrast' },
+      { type: 'restore', id: 'tea-plate', min: 0.6 },
     ];
     expect(samples.map((r) => r.type).sort()).toEqual([...RULE_TYPES].sort());
     for (const r of samples) expect(describeRule(r).length).toBeGreaterThan(5);

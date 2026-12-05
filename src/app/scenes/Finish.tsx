@@ -22,11 +22,11 @@ import {
 } from '../../engine/finish';
 import { surfaceFor } from '../../engine/surfaces';
 import { ShowcaseView } from './Showcase';
-import { orderById, type Order } from '../../game/orders';
+import type { Order } from '../../game/orders';
+import { findOrder } from '../../game/board';
 import { gradePiece, type GradeResult } from '../../game/grader';
 import { feedbackLine } from '../../game/feedback';
 import { applyOrderResult, type Reward } from '../../game/economy';
-import { ORDERS } from '../../content/orders';
 import { UstadEye } from './Orders';
 import { detectAll } from '../../game/detectors';
 import { notebookPage, type NotebookPage } from '../../content/notebook';
@@ -158,7 +158,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
   // the piece, the rewards and best stars on the profile, in the same update as the shelf.
   async function complete() {
     let finished: Piece = { ...piece.current, updatedAt: Date.now() };
-    const order = orderById(ORDERS, finished.orderId);
+    const order = findOrder(finished.orderId);
     let v: Verdict | null = null;
     if (order) {
       const mode = profile.settings.mode;

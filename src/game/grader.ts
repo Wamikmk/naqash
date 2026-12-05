@@ -7,6 +7,8 @@
 //   Ustad:   2 stars when the whole brief passes, 3 when the bonus passes too and the craft is
 //            clean: full varnish, full polish and a Fine body (mouldGrade >= 0.85).
 
+import { restoreWork } from '../content/restores';
+import { restoreScore } from './restore';
 import type { MotifNode, Piece, SceneNode, StrokeNode } from './types';
 import type { Mode } from '../save/schema';
 import type { Order, Rule } from './orders';
@@ -196,6 +198,11 @@ export function evaluateRule(piece: Piece, rule: Rule, detectors: Record<string,
       }
       const share = seen === 0 ? 0 : stand / seen;
       return res(seen > 0 && share >= CONTRAST_SHARE, share / CONTRAST_SHARE, seen === 0 ? 'no motifs' : `${stand} of ${seen} stand out`);
+    }
+    case 'restore': {
+      const w = restoreWork(rule.id);
+      const k = w ? restoreScore(piece, w) : 0;
+      return res(!!w && k >= rule.min, k / rule.min, `${Math.round(k * 100)}% like the old piece`);
     }
   }
 }

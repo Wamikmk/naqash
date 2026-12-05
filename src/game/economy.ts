@@ -8,6 +8,9 @@
 import type { Profile } from '../save/schema';
 import { ORDER_COINS, type Order } from './orders';
 
+// Daily letters come to the window, not from a city on the road: they pay coins, not standing (M9).
+const NO_STANDING = new Set(['window']);
+
 export const STAR_SHARE: Record<1 | 2 | 3, number> = { 1: 0.5, 2: 0.75, 3: 1 };
 
 export interface Reward {
@@ -24,7 +27,8 @@ export function orderReward(order: Order, stars: 1 | 2 | 3, prevBest: number | u
 
 export function applyOrderResult(p: Profile, order: Order, stars: 1 | 2 | 3): { profile: Profile; reward: Reward } {
   const prev = p.bestStars[order.id];
-  const reward = orderReward(order, stars, prev);
+  const r = orderReward(order, stars, prev);
+  const reward = NO_STANDING.has(order.city) ? { ...r, reputation: 0 } : r;
   const best = Math.max(prev ?? 0, stars) as 1 | 2 | 3;
   return {
     reward,
@@ -32,7 +36,7 @@ export function applyOrderResult(p: Profile, order: Order, stars: 1 | 2 | 3): { 
       ...p,
       coins: p.coins + reward.coins,
       bestStars: { ...p.bestStars, [order.id]: best },
-      reputation: { ...p.reputation, [order.city]: (p.reputation[order.city] ?? 0) + reward.reputation },
+      reputation: NO_STANDING.has(order.city) ? p.reputation : { ...p.reputation, [order.city]: (p.reputation[order.city] ?? 0) + reward.reputation },
     },
   };
 }

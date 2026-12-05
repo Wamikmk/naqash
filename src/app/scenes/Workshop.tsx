@@ -1,6 +1,5 @@
 import { go, notify, repo, updateProfile, app, ordersOn } from '../runtime';
-import { availableOrders } from '../../game/orders';
-import { ORDERS } from '../../content/orders';
+import { newLetters } from '../../game/board';
 import type { Profile } from '../../save/schema';
 import { nextCity } from '../../game/progression';
 import { roomState } from '../../game/room';
@@ -53,7 +52,7 @@ export function Workshop({ profile }: { profile: Profile }) {
         <button class="primary" onClick={() => go('paint')}>{profile.draftId ? 'Continue your piece' : 'Start a piece'}</button>
         {ordersOn(profile) && (
           <button onClick={() => go('orders')} data-testid="letters">
-            Letters ({availableOrders(profile, ORDERS).filter((o) => profile.bestStars[o.id] === undefined).length} new)
+            Letters ({newLetters(profile)} new)
           </button>
         )}
         {ordersOn(profile) && (

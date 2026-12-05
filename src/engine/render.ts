@@ -2,7 +2,7 @@
 // picture. Live strokes and committed strokes share drawStrokeRange, so the line you see while
 // painting is the line that gets saved.
 
-import type { Piece, StrokeNode, Symmetry } from '../game/types';
+import type { Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
 import { drawBorder, drawMotif, drawVineLeaves, GOLD_CSS } from '../motifs/draw';
 import { pigmentCss } from '../content/pigments';
 import { drawOrder } from './graph';
@@ -35,6 +35,22 @@ export function renderPiece(ctx: CanvasRenderingContext2D, piece: Piece, view: V
   }
   ctx.restore();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// A restore puzzle's faded original (M9), drawn faintly over the guides: what to paint back.
+export function drawGhost(ctx: CanvasRenderingContext2D, s: Surface, nodes: readonly SceneNode[], view: View, alpha = 0.32) {
+  const { w, h, dpr } = view;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = alpha;
+  tracePaintArea(ctx, s, w, h);
+  ctx.clip();
+  for (const n of drawOrder(nodes)) {
+    if (n.kind === 'stroke') drawStroke(ctx, n, view, s);
+    else if (n.kind === 'motif') drawMotif(ctx, n, view);
+    else drawBorder(ctx, s, n, view);
+  }
+  ctx.restore();
 }
 
 // The object itself: base coat, rim, a soft sheen. No paper grain image: kept flat and cheap.

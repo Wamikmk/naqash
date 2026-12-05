@@ -15,11 +15,11 @@
 // Tools: 'fine' and 'vine' paint strokes; 'stamp' places, selects, moves, scales and turns motifs;
 // 'none' ignores the pointer (border and base coat tabs).
 
-import type { MotifNode, Piece, StrokeNode, Symmetry } from '../game/types';
+import type { MotifNode, Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
 import { pinchTransform } from './pinch';
 import { pigmentCss } from '../content/pigments';
 import { DEFAULT_STABILIZER, finalizeStroke, quantize, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
-import { drawGuides, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
+import { drawGhost, drawGuides, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
 import { contains, surfaceFor, toPhys, tracePaintArea, type Surface } from './surfaces';
 import { newId } from '../game/types';
 import { VineGrower, vineLeaves } from './vine';
@@ -92,6 +92,7 @@ export class PaintView {
   private tool: ToolId = 'fine';
   private stabOpts: StabilizerOptions = DEFAULT_STABILIZER;
   private showGuides = true;
+  private ghost: readonly SceneNode[] | null = null; // restore puzzle original (M9)
 
   private stab: Stabilizer | null = null;
   private vine: VineGrower | null = null;
@@ -170,6 +171,11 @@ export class PaintView {
 
   setSymmetry(sym: Symmetry) {
     this.sym = sym;
+    this.drawGuideLayer();
+  }
+
+  setGhost(nodes: readonly SceneNode[] | null) {
+    this.ghost = nodes;
     this.drawGuideLayer();
   }
 
@@ -274,12 +280,10 @@ export class PaintView {
 
   private drawGuideLayer() {
     const ctx = this.guide.getContext('2d')!;
-    if (!this.showGuides) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, this.guide.width, this.guide.height);
-      return;
-    }
-    drawGuides(ctx, this.surface, this.sym, this.view, this.lightBase() ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.35)');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.guide.width, this.guide.height);
+    if (this.showGuides) drawGuides(ctx, this.surface, this.sym, this.view, this.lightBase() ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.35)');
+    if (this.ghost) drawGhost(ctx, this.surface, this.ghost, this.view);
   }
 
   private lightBase() {
