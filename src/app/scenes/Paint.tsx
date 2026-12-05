@@ -34,6 +34,7 @@ const PAINTABLE: PaintableType[] = ['plate', 'boxLid', 'bauble', 'vaseBand'];
 
 export function Paint({ profile }: { profile: Profile }) {
   const [draft, setDraft] = useState<Piece | null | undefined>(undefined); // undefined = loading
+  const [begun, setBegun] = useState(false); // true once "Begin painting" was pressed this visit
 
   useEffect(() => {
     let alive = true;
@@ -44,8 +45,10 @@ export function Paint({ profile }: { profile: Profile }) {
   }, []);
 
   if (draft === undefined) return <section class="scene"><p>Opening your piece...</p></section>;
-  if (draft === null) return <Picker profile={profile} onStart={setDraft} />;
-  return <Editor profile={profile} initial={draft} onDiscard={() => setDraft(null)} />;
+  if (draft === null) return <Picker profile={profile} onStart={(p) => { setBegun(true); setDraft(p); }} />;
+  // A draft left at the base coat screen (no paint yet) reopens on the Base coat tab, where the player left it.
+  const firstTab = begun || draft.nodes.length > 0 ? 'brush' : 'base';
+  return <Editor profile={profile} initial={draft} firstTab={firstTab} onDiscard={() => setDraft(null)} />;
 }
 
 // Mould picker, then Sakhtsazi (or a ready body once the player has made one), then the base
@@ -94,6 +97,12 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
     await createBody(r.grade);
   }
 
+  // The body is already saved as the draft, so leaving the base coat screen keeps it (with the colour picked).
+  async function saveAndLeave() {
+    if (body) await repo.savePiece({ ...body, baseColor: base, updatedAt: Date.now() });
+    go('workshop');
+  }
+
   async function start() {
     if (!body) return;
     const piece = { ...body, baseColor: base, updatedAt: Date.now() };
@@ -116,7 +125,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
   if (stage === 'base' && body) {
     return (
       <section class="scene paint">
-        <button class="back" onClick={leave}>Back</button>
+        <button class="back" onClick={() => void saveAndLeave()}>Save and leave</button>
         <h2>The base coat</h2>
         <p class="sub">A naqash always starts with one strong colour.</p>
         <div class="body-preview">
@@ -158,7 +167,9 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
   );
 }
 
-function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Piece; onDiscard: () => void }) {
+type EditorTab = 'brush' | 'stamp' | 'border' | 'base';
+
+function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; initial: Piece; firstTab: EditorTab; onDiscard: () => void }) {
   const surface = surfaceFor(initial.objectType);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<PaintView | null>(null);
@@ -168,7 +179,7 @@ function Editor({ profile, initial, onDiscard }: { profile: Profile; initial: Pi
   const [, bump] = useState(0); // re-render toolbars after history changes
 
   const pigments = PIGMENTS.filter((p) => profile.unlocked.pigments.includes(p.id));
-  const [tab, setTab] = useState<'brush' | 'stamp' | 'border' | 'base'>('brush');
+  const [tab, setTab] = useState<EditorTab>(firstTab);
   const [brushKind, setBrushKind] = useState<'fine' | 'vine'>('fine');
   const [motifId, setMotifId] = useState('rose');
   const [selected, setSelected] = useState<string | null>(null);
