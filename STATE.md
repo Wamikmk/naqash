@@ -1,6 +1,6 @@
 # Naqash STATE
 
-Updated: 2026-12-05 UTC | Commit: main after the Dec 5 play-test fixes and content (fix-13 ac06617, then fix-14 kalamdan, fix-15 notebook, fix-16 letters, this STATE update) | Source: Dec 5 play-test and fix work in the re-naqash channel
+Updated: 2026-12-05 UTC | Commit: main after the module build (m6-map, m6-notebook, m7-modes, m8-juice, m9-daily-restore, m10-polish, each fast-forwarded in turn) | Source: Dec 5 module work in the re-naqash channel
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
@@ -9,7 +9,14 @@ Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monet
 ## Current status
 Live on Cloudflare: https://naqash.bayesian-soul.workers.dev (Worker `naqash`, Workers Builds). A push to main deploys production; every other branch gets a preview at https://<branch>-naqash.bayesian-soul.workers.dev. Since Dec 5 every change ships this way: own branch, tests and build, preview check, then fast-forward main and check the live site. Netlify (naqash-game) is no longer the live target but is NOT fully retired: netlify.toml, the README's Netlify lines, the Stack line below and the `cf-test` branch are still to clean up.
 
-M0, M1, M2 and M4 are done. M3, M5, M6 and M7 are partly built. M8, M9 and M10 are not started. The M3 playtest gate (real kid and adult) is still OPEN. The order board is still dark launched (`#orders`).
+M0, M1, M2 and M4 are done. M6 to M10 were built on Dec 5 (plan in PLAN.md), one branch per slice. M3 and M5 wait only on the playtest. The M3 playtest gate (real kid and adult) is still OPEN, so the order board and every system built on it stay dark launched: open the game with `#orders` to see them, `#orders-off` to hide them again. Turning them on for everyone is one line in `ordersOn()` in src/app/runtime.ts, after the playtest.
+
+Dec 5 module build. What is live for everyone, and what only shows with `#orders`:
+- Live for everyone: Grandpa's notebook button and screen (pages, hints, motifs on the bench, facts seen), the Shagird break nudge after 30 minutes of play, honouring the device's reduced-motion setting, install as an app (manifest, icons, offline service worker), the iPhone and iPad "Add to Home Screen" hint, the credits page ("About the craft and credits"), and the share card on saved pictures.
+- Behind `#orders`: the old order book (map of five cities, standing, postage to open a city), unlocks by finished pieces and by city, the workshop room that restores itself, Grandpa's first-session tips, fact cards at the reveal (Ustad), ready body first for Shagird, sounds made in code, haptics, the settings panel, the daily letter at the window, and Grandpa's five lost works (restore puzzles with a faded guide).
+- Saves: v5 (rosePink joins the starting pigments; old players keep every motif and object they had) and v6 (settings.haptics). Both migrations are tested.
+- Pinch and turn: two fingers on a selected stamp move, scale and turn it together.
+- Tests: 292 pass; build passes; tsc clean; first-load JS about 68 KB gzipped (budget 250).
 
 Dec 5 play-test (agent play-through of the live game, ranked list of 13 items). What happened to each:
 - Fix 1 (e3f9084): Varnish and Polish can be finished without rubbing every spot (they used to get stuck below the bar).
@@ -39,19 +46,19 @@ Module status (checked against the code on Dec 5):
 | M2 | Motif library and tools | done 2026-12-02 |
 | M3 | Finish and reveal + playtest gate | built; playtest gate OPEN |
 | M4 | Sakhtsazi | done 2026-12-02 |
-| M5 | Orders and Ustad's Eye | engine built, dark launched; 19 of about 25 letters (3 Srinagar, 16 for the far cities); Grandpa's lines still provisional |
-| M6 | Progression | partly built early: profile unlocks (pigment unlocks applied in Paint), reputation and bestStars, the six notebook detectors, codex recorded at Reveal. Missing: Silk Road map, city and object unlocks, motif tray filter, notebook screen, workshop room states |
-| M7 | Modes, onboarding, learning | partly built early: Shagird and Ustad mode setting, Grandpa line bank per mode, Ustad star rules. Missing: tutorial, fact cards, notebook "More" fold, break nudge |
-| M8 | Juice, audio, mobile | not started (settings.sound exists, no audio) |
-| M9 | Daily and restore puzzles | not started |
-| M10 | Launch | not started (no PWA manifest, no credits) |
+| M5 | Orders and Ustad's Eye | engine built, dark launched; 19 letters plus the daily and 5 restore letters; grader thresholds, Grandpa's lines and the finale wait for the playtest |
+| M6 | Progression | built 2026-12-05 behind `#orders` (map, city and object unlocks, tray filter, room states); notebook screen live for everyone |
+| M7 | Modes, onboarding, learning | built 2026-12-05: Grandpa's tips, 20 sourced fact cards, notebook "More" fold, ready body first for Shagird (behind `#orders`); break nudge live |
+| M8 | Juice, audio, mobile | built 2026-12-05 behind `#orders`: synthesised sounds, haptics, settings, pinch and turn; device reduced motion live. Real-phone performance check still open |
+| M9 | Daily and restore puzzles | built 2026-12-05 behind `#orders`: daily letter by date, 5 restore puzzles (new `restore` rule), share card live |
+| M10 | Launch | PWA, iPhone hint and credits built 2026-12-05 and live; bug bash done by the agent; 3 outside playtests and the human's production sign-off still open |
 
 ## Next step
-1. Human: read the Dec 5 content drafts (letters in src/content/orders.ts, notebook pages in src/content/notebook.ts, the pen case in the gallery at /#gallery) and change any words. A Kashmiri reviewer should also see the names and meanings.
-2. Human: open https://naqash.bayesian-soul.workers.dev/#gallery on a phone, tap "See in 3D" on the pen case sample, and check the model looks like a kalamdan.
-3. Retire Netlify: delete netlify.toml, update README and the Stack line, delete the `cf-test` branch; the human deletes or pauses the Netlify project.
-4. Human, when testers are available: run the PLAYTEST GATE (SPEC section 5, M3) on the live build, as described in SPEC. Then log it with "Log the M3 playtest in STATE.md".
-5. After the playtest: close M5 (tune grader thresholds, finalise Grandpa's lines, write the finale letters, remove the dark launch flag), then M6 (map, unlocks, notebook screen).
+1. Human: run the PLAYTEST GATE (SPEC section 5, M3) on the live build with one kid and one adult; try `#orders` with them too. Log it with "Log the M3 playtest in STATE.md".
+2. Human: read the content drafts and change any words: letters (src/content/orders.ts), notebook pages (src/content/notebook.ts), tips and the break line (src/game/learning.ts), fact cards (src/content/facts.ts), restore letters (src/content/restores.ts), daily visitors (src/game/daily.ts), room lines (src/game/room.ts), credits (src/content/credits.ts). A Kashmiri reviewer should see names and meanings.
+3. Human: on a real phone, check painting speed with many motifs, the pen case in 3D (/#gallery), sounds and buzzes (`#orders`), and "Add to Home Screen" on an iPhone.
+4. After the playtest: tune grader thresholds, finalise Grandpa's lines, write the finale letter, then switch `ordersOn()` on for everyone.
+5. M10: 3 outside playtests, then call the launch done. Retire Netlify (netlify.toml, README, Stack line, `cf-test` branch).
 
 ## Decisions
 - 2026-12-02 Core concept is a cozy creative toy plus gentle commissions plus a discovery codex plus Silk Road progression. Reason: a pure sandbox lacks goals for adults, time pressure kills detail work, a quiz teaches facts not feel. SETTLED.
@@ -105,12 +112,16 @@ Module status (checked against the code on Dec 5):
 - 2026-12-02 (M5) Rewards: order coins x 0.5, 0.75, 1 for 1, 2, 3 stars, paid every time on top of the 5 finish coins; city reputation += stars above the previous best for that letter (no farming, never lost); bestStars keeps the max. SETTLED until M6 balances the economy.
 - 2026-12-02 (M5) Grade saved on the piece is { stars, notes: [Grandpa's line] }; the checklist is not stored because it can be recomputed from the graph. SETTLED.
 - 2026-12-03 Hosting moves from Netlify to Cloudflare Workers with static assets, connected to GitHub through Workers Builds (not Cloudflare Pages). Production deploys from main on every push (`npx wrangler deploy`); every other branch builds and gets a free public Worker Preview URL (`npx wrangler preview`), which answers the old open question about checking a module before production: build it on a branch, check the Preview URL on the phone, then merge to main. Netlify stays live until the human confirms the Cloudflare URL on a phone. Decided by the human. Reason: deploy on git push with no deploy command run from chat (the Netlify deploy was often blocked by the permission check and the repo was never linked), and free per-branch previews. Supersedes "static deploy on Netlify" in the Stack decision once Netlify is retired.
-
 - 2026-12-05 Every change ships on its own branch with a Cloudflare preview check, then main is fast-forwarded and the live site checked. The human said to merge and push the remaining play-test fixes without asking each time. SETTLED.
 - 2026-12-05 Play-test items 3 (letters only with #orders), 4 (colour unlocks) and 6 (sound and settings) stay as designed for now, by the human's choice. SETTLED.
 - 2026-12-05 The human asked the agent to write the missing content itself (far-city letters, notebook pages, kalamdan shape) as first drafts for his review. Kept general: no dates or historical claims the game cannot stand behind; both origin stories stay neutral (Ostad Reza's third letter names both and picks neither). PROVISIONAL until he reviews.
 - 2026-12-05 Notebook detector rules (first guesses): chinar bagh = a chinar and any bird; badam border = at least 6 visible almonds, all within 0.2 of the edge of the face; gul-andar-gul = a flower nested (parentId) in a flower; bulbul bagh = a bulbul and at least 3 visible flowers; gul-i-wilayat = at least 3 visible roses and a vine (stamped or vine brush); hazara = at least 12 visible flowers of at least 4 kinds. SPEC said 5+ kinds for hazara, but only 4 flower motifs exist (rose, iris, tulip, apple blossom). Tune after the playtest.
 - 2026-12-05 Kalamdan surface: label "Pen case", aspect 3.2, rect with corner radius 0.3, folds 1 and 2, inset 0.04. Still out of the free picker until Hamadan.
+- 2026-12-05 The `#orders` dark launch stays until the playtest, by the human's earlier choice; everything built after M5 sits behind `ordersOn()`. Exceptions live for everyone because they only make the toy safer or calmer: notebook, break nudge, device reduced motion, offline app, iPhone hint, credits, share card. SETTLED until the playtest.
+- 2026-12-05 New order rule `restore` (SPEC M9 restore puzzles): per motif, F1 match of visible copies within 0.06 of the old design; borders count 0.2. Brief 0.6, bonus 0.85.
+- 2026-12-05 The daily letter (city "window", 8 coins) gives no standing, so it cannot be farmed for city unlocks.
+- 2026-12-05 Shagird break nudge after 30 minutes of visible play, once a session: "Even varnish needs to rest. Go and look at the sky, then come back with fresh eyes."
+- 2026-12-05 Sounds are synthesised with Web Audio in code (no audio files, no copyright risk). Offline play uses a small hand-written service worker emitted by vite.config.ts (no new dependency).
 
 ## Gotchas
 [Append-only, dated.]
@@ -155,6 +166,8 @@ Module status (checked against the code on Dec 5):
 - Motif transliterations: only chinar, gulab, lala, badam, sarav, zambuk and bulbul carry local names; iris, apple blossom, kingfisher, vine and arabesque stay English until the reviewer gives the right Kashmiri or Persian names.
 - Story: Grandpa and Haleema as illustrated portraits, or only hands, objects and handwriting (decide in M6). Player name on the ending card: typed name or "Shagird" option.
 - Who are the M3 playtesters (one kid about 10, one adult). Gate is open now.
+- Who are the 3 outside playtesters for M10, and when.
+- Content review of the Dec 5 module drafts (tips, facts, restore letters, daily visitors, room lines, credits).
 - Should the Ustad mode get a hand-drawn gold outline in the Finish scene (bonus in grading)? Decide in M5 or M7.
 - Should varnish and polish be skippable after the first few pieces (like Sakhtsazi after mastery)? Decide after the playtest.
 - (Answered 2026-12-05) Changes go to a branch first and are checked on its Cloudflare preview before merging to main.
