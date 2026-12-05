@@ -3,6 +3,9 @@ import { availableOrders } from '../../game/orders';
 import { ORDERS } from '../../content/orders';
 import type { Profile } from '../../save/schema';
 import { nextCity } from '../../game/progression';
+import { roomState } from '../../game/room';
+import { Room } from './Room';
+import { NOTEBOOK } from '../../content/notebook';
 
 async function exportBackup(profile: Profile) {
   const ledger = await repo.exportLedger(profile);
@@ -35,6 +38,8 @@ export function Workshop({ profile }: { profile: Profile }) {
         <p class="sub">The paper workshop by the Jhelum</p>
       </header>
 
+      {ordersOn(profile) && <Room s={roomState(profile)} />}
+
       <div class="stats">
         <span>Coins: {profile.coins}</span>
         <span>Pieces: {profile.shelf.length}</span>
@@ -52,6 +57,9 @@ export function Workshop({ profile }: { profile: Profile }) {
             The old order book{nextCity(profile)?.state.kind === 'ready' ? ' (a family to write to)' : ''}
           </button>
         )}
+        <button onClick={() => go('notebook')} data-testid="notebook">
+          Grandpa’s notebook ({profile.codex.filter((id) => NOTEBOOK.some((p) => p.id === id)).length}/{NOTEBOOK.length})
+        </button>
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 

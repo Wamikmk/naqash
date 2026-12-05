@@ -175,3 +175,14 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .city-card .need { color: var(--wood); }
 .city-card button { margin-top: 6px; }
 .unlock-note { color: var(--wood); font-weight: bold; }
+
+/* M6 room and notebook */
+.room { margin: 8px 0 12px; }
+.room svg { width: 100%; height: auto; border-radius: 10px; border: 2px solid #c9b48a; display: block; }
+.room figcaption { margin-top: 6px; }
+.pages { list-style: none; padding: 0; display: grid; gap: 10px; }
+.page { background: #f6efdf; border: 1px solid #d8c7a3; border-radius: 10px; padding: 10px 12px; }
+.page h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.page.missing { border-style: dashed; opacity: 0.85; }
+.page .grandpa { font-style: italic; }
+.motif-list { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-left: 18px; }

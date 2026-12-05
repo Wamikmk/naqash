@@ -10,6 +10,7 @@ import { Finish } from './scenes/Finish';
 import { Showcase } from './scenes/Showcase';
 import { Orders } from './scenes/Orders';
 import { SilkRoad } from './scenes/Map';
+import { Notebook } from './scenes/Notebook';
 
 export function App() {
   const s = useStore(app);
@@ -40,6 +41,7 @@ export function App() {
       {s.scene === 'gallery' && <Gallery />}
       {s.scene === 'orders' && <Orders profile={s.profile} />}
       {s.scene === 'map' && <SilkRoad profile={s.profile} />}
+      {s.scene === 'notebook' && <Notebook profile={s.profile} />}
     </main>
   );
 }
