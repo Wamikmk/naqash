@@ -185,4 +185,5 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .page h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .page.missing { border-style: dashed; opacity: 0.85; }
 .page .grandpa { font-style: italic; }
-.motif-list { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-left: 18px; }
+.motif-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.motif-list li { padding: 4px 10px; border: 1px solid #d8c7a4; border-radius: 999px; background: #faf5ea; }
