@@ -8,7 +8,7 @@ import type { Piece } from '../../game/types';
 import { describeRule, type Order } from '../../game/orders';
 import { evaluateRule, type GradeResult, type RuleResult } from '../../game/grader';
 import type { Reward } from '../../game/economy';
-import { board } from '../../game/board';
+import { board, restoreFor } from '../../game/board';
 import { SURFACES, type PaintableType } from '../../engine/surfaces';
 
 const CITY: Record<string, string> = { srinagar: 'Srinagar', hamadan: 'Hamadan', samarkand: 'Samarkand', yarkand: 'Yarkand', paris: 'Paris', window: 'At the window' };
@@ -51,12 +51,13 @@ export function Orders({ profile }: { profile: Profile }) {
         {sec.list.map((o) => {
           const best = profile.bestStars[o.id];
           const isOpen = open === o.id;
+          const work = restoreFor(o); // a lost work goes by its own name, so it never reads as a second letter
           return (
             <li key={o.id} class={isOpen ? 'letter open' : 'letter'}>
               <button class="letter-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : o.id)}>
                 <span>
-                  <strong>{o.patron}</strong>
-                  <small>{CITY[o.city] ?? o.city} · {SURFACES[o.objectType as PaintableType]?.label ?? o.objectType}</small>
+                  <strong>{work ? work.title : o.patron}</strong>
+                  <small>{work ? `${o.patron} · ` : `${CITY[o.city] ?? o.city} · `}{SURFACES[o.objectType as PaintableType]?.label ?? o.objectType}</small>
                 </span>
                 {best ? <Stars n={best} /> : <span class="new">New</span>}
               </button>
