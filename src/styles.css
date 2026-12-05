@@ -203,3 +203,11 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .settings { margin: 10px 0; }
 .settings .toggle { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .settings .toggle input { width: 20px; height: 20px; }
+
+/* M10 install hint and credits */
+.install-hint { background: #fbf3de; border: 1px solid #d8c7a3; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+.install-hint p { margin: 0 0 4px; }
+.artisans { list-style: none; padding: 0; display: grid; gap: 12px; }
+.artisans p { margin: 2px 0; }
+.artisans a { font-size: 0.85em; color: var(--wood); }
+.credits h2 { font-size: 1.1rem; margin-top: 18px; }

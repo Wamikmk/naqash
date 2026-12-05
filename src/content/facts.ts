@@ -16,18 +16,20 @@ export interface Fact {
   topic: 'making' | 'painting' | 'motifs' | 'history' | 'materials' | 'today';
 }
 
-const S = {
+export const SOURCES = {
   gacMaking: { name: 'Google Arts and Culture, Dastkari Haat Samiti: making papier-mache', url: 'https://artsandculture.google.com/story/ywUhrpCzm4WtLw' },
   gacPainting: { name: 'Google Arts and Culture, Dastkari Haat Samiti: painting (naqqashi)', url: 'https://artsandculture.google.com/story/1AVhapL3EshyKQ' },
   gacProducts: { name: 'Google Arts and Culture, Dastkari Haat Samiti: products', url: 'https://artsandculture.google.com/story/kwUh5fYPSqE_Kw' },
   wiki: { name: 'Wikipedia: Kashmir papier-mache', url: 'https://en.wikipedia.org/wiki/Kashmir_papier-m%C3%A2ch%C3%A9' },
   sahapedia: { name: "Sahapedia: Kashmir's papier-mache, a craft archive", url: 'https://www.sahapedia.org/kashmirs-papier-mache-craft-archive-its-people-and-their-history' },
+  sahapediaPhotos: { name: 'Sahapedia: papier-mache art of Kashmir, a photo essay', url: 'https://sahapedia.org/papier-mache-art-kashmir-photoessay' },
   globalinch: { name: 'Global InCH: kar-i-qalamdani of Kashmir', url: 'https://globalinch.org/craft/papier-machekar-i-qalamdani-of-kashmir/' },
   memeraki: { name: 'MeMeraki: the motifs of Kashmiri papier-mache', url: 'https://memeraki.com/blogs/news/the-motifs-of-kashmiri-papier-mache' },
   moT: { name: 'Ministry of Textiles, Handicrafts: Kashmir papier-mache', url: 'https://www.handicrafts.gov.in/crafts/All_Crafts/Craft_Categories/Paper/Paper_Crafts/kashmir_paper_mache/KashmirPaperMacheWebPage.html' },
   idr: { name: "IDR: Kashmir's papier-mache artisans face growing uncertainty", url: 'https://idronline.org/article/livelihoods/kashmirs-paper-mache-artisans-face-growing-uncertainty/' },
   map: { name: 'MAP Academy: papier-mache of Kashmir', url: 'https://mapacademy.io/?p=3640' },
 } as const satisfies Record<string, Source>;
+const S = SOURCES;
 
 export const FACTS: readonly Fact[] = [
   { id: 'two-artisans', topic: 'making', source: S.gacMaking, title: 'Two artisans, one object',

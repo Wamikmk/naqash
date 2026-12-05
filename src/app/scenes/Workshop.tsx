@@ -6,6 +6,7 @@ import { roomState } from '../../game/room';
 import { Room } from './Room';
 import { NOTEBOOK } from '../../content/notebook';
 import { osPrefersReducedMotion } from '../../audio/sfx';
+import { InstallHint } from '../InstallHint';
 
 type Toggle = 'sound' | 'haptics' | 'reducedMotion';
 const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
@@ -66,6 +67,8 @@ export function Workshop({ profile }: { profile: Profile }) {
         <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
 
+      <InstallHint profile={profile} />
+
       <fieldset class="mode">
         <legend>Play as</legend>
         {(['shagird', 'ustad'] as const).map((m) => (
@@ -125,6 +128,8 @@ export function Workshop({ profile }: { profile: Profile }) {
           />
         </label>
       </details>
+
+      <button class="link" onClick={() => go('credits')} data-testid="credits">About the craft and credits</button>
     </section>
   );
 }
