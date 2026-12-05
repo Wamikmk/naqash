@@ -35,6 +35,15 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
   const [finishing, setFinishing] = useState(false); // dry or saw is ending by itself after a nudge
   const [result, setResult] = useState<BodyResult | null>(null);
   const step = STEPS[i];
+  // Keyboard focus: Skip vanishes and Next goes grey as steps change. When the control the player
+  // had focused goes away, move focus to the next live button (or the heading while none is live),
+  // so a keyboard or screen reader player is never dropped back at the top of the page.
+  const footer = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const keep = useRef<HTMLElement | null>(null);
+  const onFooterFocus = (e: FocusEvent) => {
+    keep.current = e.target as HTMLElement;
+  };
 
   useLayoutEffect(() => {
     const v = new SakhtsaziView(host.current!, surfaceFor(objectType), seed, reducedMotion);
@@ -88,10 +97,23 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
     if (result) view.current?.destroy();
   }, [result]);
 
+  useLayoutEffect(() => {
+    const k = keep.current;
+    if (!k) return;
+    const active = document.activeElement;
+    const parked = k === heading.current && active === k;
+    const dropped = (!k.isConnected || (k as HTMLButtonElement).disabled) && (!active || active === document.body || active === k);
+    if (!parked && !dropped) return;
+    const target = footer.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? heading.current;
+    if (!target || target === active) return;
+    target.focus({ preventScroll: true });
+    keep.current = target;
+  });
+
   if (result) {
     return (
       <section class="scene sakhtsazi">
-        <h2>The body is ready</h2>
+        <h2 ref={heading} tabIndex={-1}>The body is ready</h2>
         <p class="grade-big" data-testid="mould-grade">
           {gradeLabel(result.grade)} <small>({Math.round(result.grade * 100)}%)</small>
         </p>
@@ -105,7 +127,7 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
           ))}
         </ul>
         <p class="sub center-text">A smoother body shows fewer lumps under the paint.</p>
-        <div class="footer">
+        <div class="footer" ref={footer} onFocusIn={onFooterFocus}>
           <button class="primary" onClick={() => onDone(result)} data-testid="to-base">Choose the base coat</button>
         </div>
       </section>
@@ -125,12 +147,12 @@ export function Sakhtsazi({ objectType, seed, reducedMotion, onDone, onBack }: P
         ))}
       </ol>
       <div ref={host} class="stage-host" />
-      <h2>{step.title}</h2>
+      <h2 ref={heading} tabIndex={-1}>{step.title}</h2>
       <p class="sub">{step.hint}</p>
       <div class="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={step.label}>
         <span style={{ width: `${pct}%` }} />
       </div>
-      <div class="footer">
+      <div class="footer" ref={footer} onFocusIn={onFooterFocus}>
         <button class="primary" onClick={next} disabled={!canNext || completed || finishing} data-testid="sak-next">
           {completed ? 'Done!' : finishing ? (step.id === 'dry' ? 'Drying in the sun...' : 'Sawing...') : canNext ? (i + 1 < STEPS.length ? 'Next' : 'Finish the body') : `Keep going (${pct}%)`}
         </button>
