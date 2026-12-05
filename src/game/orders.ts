@@ -81,7 +81,7 @@ export function validateOrder(o: Order, detectors: Record<string, Detector> = DE
 
 function plural(name: string): string {
   if (name.endsWith('leaf')) return name.slice(0, -4) + 'leaves';
-  if (name.endsWith('s')) return name;
+  if (name.endsWith('s')) return name + 'es'; // iris, grass
   return name + 's';
 }
 
@@ -94,7 +94,7 @@ export function describeRule(r: Rule): string {
       return `Base coat: ${r.anyOf.map((p) => pigment(p)?.label.toLowerCase() ?? p).join(' or ')}`;
     case 'hasMotif': {
       const name = motifDef(r.motifId)?.name.toLowerCase() ?? r.motifId;
-      return r.min === 1 ? `A ${name}` : `At least ${r.min} ${plural(name)}`;
+      return r.min === 1 ? `${/^[aeiou]/.test(name) ? 'An' : 'A'} ${name}` : `At least ${r.min} ${plural(name)}`;
     }
     case 'hasBorder':
       return 'A border round the edge';
