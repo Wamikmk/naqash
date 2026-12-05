@@ -187,3 +187,14 @@ button.wide { display: block; width: 100%; margin-top: 10px; }
 .page .grandpa { font-style: italic; }
 .motif-list { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 .motif-list li { padding: 4px 10px; border: 1px solid #d8c7a4; border-radius: 999px; background: #faf5ea; }
+
+/* M7 Grandpa's tips and fact cards */
+.grandpa-tip { background: #fbf3de; border-left: 4px solid var(--gold); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.grandpa-tip p { margin: 0; font-style: italic; }
+.grandpa-tip small { display: block; font-style: normal; color: var(--wood); font-weight: bold; }
+.tip-actions { display: flex; gap: 14px; margin-top: 4px; }
+.fact-card { background: #f6efdf; border: 1px solid #d8c7a3; border-radius: 10px; padding: 10px 12px; margin: 10px 0; text-align: left; }
+.fact-card small { display: block; color: var(--muted); }
+.fact-card p { margin: 4px 0; }
+.fact-card a, .facts a { font-size: 0.85em; color: var(--wood); }
+.facts { padding-left: 18px; display: grid; gap: 8px; }

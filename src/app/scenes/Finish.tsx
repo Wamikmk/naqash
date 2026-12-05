@@ -33,6 +33,9 @@ import { notebookPage, type NotebookPage } from '../../content/notebook';
 import { isEmpty, recordFinished } from '../../game/progression';
 import type { Unlock } from '../../content/cities';
 import { listText, unlockNames } from '../unlockText';
+import { GrandpaTip } from '../GrandpaTip';
+import { factForReveal, markFactSeen } from '../../game/learning';
+import type { Fact } from '../../content/facts';
 
 interface Verdict { order: Order; grade: GradeResult; line: string; reward: Reward }
 
@@ -77,6 +80,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [pages, setPages] = useState<NotebookPage[]>([]); // notebook pages found by this piece
   const [gained, setGained] = useState<Unlock>({});
+  const [fact, setFact] = useState<Fact | null>(null); // Ustad: one fact card per reveal (M7)
   const [, bump] = useState(0);
   const surface = surfaceFor(initial.objectType);
 
@@ -162,6 +166,8 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
     const fresh = found.filter((id) => !profile.codex.includes(id));
     // Every finished piece counts towards the Srinagar ladder (M6); new tools are named on the card.
     setGained(recordFinished(profile).gained);
+    const card = ordersOn(profile) && profile.settings.mode === 'ustad' ? factForReveal(profile) : null;
+    setFact(card);
     updateProfile((p) => {
       const graded = order && v ? applyOrderResult(p, order, v.grade.stars).profile : p;
       const base = recordFinished(graded).profile;
@@ -171,6 +177,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
         draftId: undefined,
         shelf: base.shelf.includes(finished.id) ? base.shelf : [...base.shelf, finished.id],
         coins: base.coins + FINISH_COINS,
+        ...(card ? { flags: markFactSeen(base, card.id).flags } : {}),
       };
     });
     setVerdict(v);
@@ -215,6 +222,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
       {step === 'gold' && (
         <>
           <h2>Gold outline</h2>
+          <GrandpaTip profile={profile} id="finish" />
           <p class="sub">
             {motifs === 0
               ? 'No motifs to outline on this piece. The gold rim is already there.'
@@ -278,6 +286,14 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
                 <p>"{pg.page}"</p>
               </div>
             ))}
+            {fact && (
+              <div class="fact-card" data-testid="fact-card">
+                <small>From the notebook's margins</small>
+                <strong>{fact.title}</strong>
+                <p>{fact.text}</p>
+                <a href={fact.source.url} target="_blank" rel="noopener noreferrer">{fact.source.name}</a>
+              </div>
+            )}
             <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
             {ordersOn(profile) && !isEmpty(gained) && (
               <p class="unlock-note center-text" data-testid="unlocked">New on the bench: {listText(unlockNames(gained))}</p>

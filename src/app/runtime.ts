@@ -4,6 +4,7 @@ import { SaveRepo, idbKV, requestPersistence } from '../save/repo';
 import { createAutosave } from '../save/autosave';
 import { NewerSaveError, type Profile } from '../save/schema';
 import { withEarnedUnlocks } from '../game/progression';
+import { BREAK_LINE, breakDue } from '../game/learning';
 
 export const repo = new SaveRepo(idbKV());
 // #gallery opens the debug motif gallery directly (M2).
@@ -51,6 +52,25 @@ export function clearPendingOrder() {
 
 export function notify(notice: string) {
   app.set((s) => ({ ...s, notice }));
+}
+
+// Shagird break nudge (SPEC 3.4, M7): after 30 minutes of visible play this session, one gentle
+// line. Live for everyone: it is a healthy-play rule, not a game system.
+const BREAK_TICK_MS = 30_000;
+let breakTimer: ReturnType<typeof setInterval> | undefined;
+export function startBreakClock() {
+  if (breakTimer || typeof document === 'undefined') return;
+  let active = 0;
+  let shown = false;
+  breakTimer = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    active += BREAK_TICK_MS;
+    const p = app.get().profile;
+    if (p && breakDue(active, p.settings.mode, shown)) {
+      shown = true;
+      notify(BREAK_LINE);
+    }
+  }, BREAK_TICK_MS);
 }
 
 export async function boot() {

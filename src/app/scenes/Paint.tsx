@@ -27,6 +27,7 @@ import { Thumb } from './Shelf';
 import { createAutosave, flushOnHide } from '../../save/autosave';
 import { Sakhtsazi, type BodyResult } from './Sakhtsazi';
 import { gradeLabel, recordRun } from '../../sakhtsazi/logic';
+import { GrandpaTip } from '../GrandpaTip';
 
 // M6: only unlocked moulds are offered (Srinagar ladder and city unlocks, src/game/progression.ts).
 // Until the playtest (dark launch off), every mould is offered as before.
@@ -76,6 +77,8 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
     go('workshop');
   };
   const made = profile.sakhtsazi;
+  // M7: in Shagird mode the ready body comes first once a body has been made (SPEC 3.3, short Sakhtsazi).
+  const readyFirst = ordersOn(profile) && profile.settings.mode === 'shagird' && !!made && made.runs > 0;
 
   async function createBody(grade: number) {
     const now = Date.now();
@@ -133,6 +136,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
         <button class="back" onClick={() => void saveAndLeave()}>Save and leave</button>
         <h2>The base coat</h2>
         <p class="sub">A naqash always starts with one strong colour.</p>
+        <GrandpaTip profile={profile} id="base" />
         <div class="body-preview">
           <Thumb piece={{ ...body, baseColor: base }} width={surfaceFor(obj).shape === 'circle' ? 220 : 300} label="Base coat preview" />
         </div>
@@ -162,11 +166,22 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
         ))}
       </div>
       <div class={`preview mould ${surfaceFor(obj).shape}`} style={{ aspectRatio: String(surfaceFor(obj).aspect) }} />
-      <button class="primary wide" onClick={() => setStage('make')} data-testid="make-body">Make the body</button>
-      {made && made.runs > 0 && (
-        <button class="wide" onClick={() => void createBody(made.best)} data-testid="skip-body">
-          Use a ready body ({gradeLabel(made.best)}, your best)
-        </button>
+      {readyFirst && made ? (
+        <>
+          <button class="primary wide" onClick={() => void createBody(made.best)} data-testid="skip-body">
+            Use your ready body ({gradeLabel(made.best)})
+          </button>
+          <button class="wide" onClick={() => setStage('make')} data-testid="make-body">Make a new body</button>
+        </>
+      ) : (
+        <>
+          <button class="primary wide" onClick={() => setStage('make')} data-testid="make-body">Make the body</button>
+          {made && made.runs > 0 && (
+            <button class="wide" onClick={() => void createBody(made.best)} data-testid="skip-body">
+              Use a ready body ({gradeLabel(made.best)}, your best)
+            </button>
+          )}
+        </>
       )}
     </section>
   );
@@ -324,6 +339,8 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
           </button>
         ))}
       </div>
+
+      {(tab === 'brush' || tab === 'stamp' || tab === 'border') && <GrandpaTip profile={profile} id={tab} />}
 
       {tab === 'brush' && (
         <>

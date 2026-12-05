@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { useStore } from './store';
-import { app, autosave, boot } from './runtime';
+import { app, autosave, boot, startBreakClock } from './runtime';
 import { flushOnHide } from '../save/autosave';
 import { Workshop } from './scenes/Workshop';
 import { Paint } from './scenes/Paint';
@@ -16,6 +16,7 @@ export function App() {
   const s = useStore(app);
   useEffect(() => {
     void boot();
+    startBreakClock();
     const off = flushOnHide(autosave);
     return () => {
       off();
