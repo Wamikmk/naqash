@@ -11,6 +11,7 @@ import {
   CylinderGeometry,
   DataTexture,
   DoubleSide,
+  ExtrudeGeometry,
   Group,
   LatheGeometry,
   Mesh,
@@ -22,6 +23,7 @@ import {
   RGBAFormat,
   Scene,
   SphereGeometry,
+  Shape,
   SRGBColorSpace,
   DirectionalLight,
   TorusGeometry,
@@ -323,6 +325,8 @@ function buildModel(piece: Piece, disposables: { dispose(): void }[]): Model {
       return bauble(piece, disposables);
     case 'vaseBand':
       return vase(piece, disposables);
+    case 'kalamdan':
+      return penCase(piece, disposables);
     default:
       return plate(piece, disposables);
   }
@@ -473,4 +477,54 @@ function vase(piece: Piece, disposables: { dispose(): void }[]): Model {
   const root = new Group();
   root.add(m);
   return { root, camera: new Vector3(0, 1.55, 4.3), lookY: 0.78, startAngle: 0.2 };
+}
+
+// A kalamdan: a long pen case with rounded ends. The painted lid is the top; the base and lid
+// walls take the base coat, with a thin gold band at the seam between them.
+function penCase(piece: Piece, disposables: { dispose(): void }[]): Model {
+  const s = surfaceFor('kalamdan');
+  const W = 2.5;
+  const D = W / s.aspect;
+  const H = 0.4;
+  const outline = (w: number, d: number, r: number) => {
+    const sh = new Shape();
+    const x0 = -w / 2, y0 = -d / 2;
+    sh.moveTo(x0 + r, y0);
+    sh.lineTo(x0 + w - r, y0);
+    sh.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r);
+    sh.lineTo(x0 + w, y0 + d - r);
+    sh.quadraticCurveTo(x0 + w, y0 + d, x0 + w - r, y0 + d);
+    sh.lineTo(x0 + r, y0 + d);
+    sh.quadraticCurveTo(x0, y0 + d, x0, y0 + d - r);
+    sh.lineTo(x0, y0 + r);
+    sh.quadraticCurveTo(x0, y0, x0 + r, y0);
+    return sh;
+  };
+  // Same corner radius as the painted outline, so the lid art meets the edge where it should.
+  const r = s.cornerRadius * D;
+  const geo = new ExtrudeGeometry(outline(W, D, r), { depth: H, bevelEnabled: false, curveSegments: 24 });
+  disposables.push(geo);
+  // Caps (material 0): map the lid face onto the painted canvas by position.
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const caps = geo.groups.find((g) => g.materialIndex === 0);
+  if (caps) {
+    for (let i = caps.start; i < caps.start + caps.count; i++) {
+      uv.setXY(i, (pos.getX(i) + W / 2) / W, (pos.getY(i) + D / 2) / D);
+    }
+    uv.needsUpdate = true;
+  }
+  const c = paintedCanvas(piece);
+  const lid = paintedMaterial(piece, canvasTex(c, disposables), metalRoughMap(c, piece, disposables));
+  const body = new Mesh(geo, [lid, plainMaterial(piece)]);
+  // Extruded along +z: turn it so the front cap faces up and the art's top edge lies away from us.
+  body.rotation.x = -Math.PI / 2;
+  const seamGeo = new ExtrudeGeometry(outline(W + 0.012, D + 0.012, r + 0.006), { depth: 0.018, bevelEnabled: false, curveSegments: 24 });
+  disposables.push(seamGeo);
+  const seam = new Mesh(seamGeo, goldMaterial(piece.finish.polish));
+  seam.rotation.x = -Math.PI / 2;
+  seam.position.y = H * 0.68;
+  const root = new Group();
+  root.add(body, seam);
+  return { root, camera: new Vector3(0, 2.3, 3.7), lookY: 0.15, startAngle: -0.4 };
 }

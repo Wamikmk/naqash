@@ -354,7 +354,7 @@ describe('order content', () => {
     );
     const errs = validateOrder(bad, {});
     expect(errs.length).toBe(8);
-    expect(validateOrder(order([{ type: 'hasBorder' }], undefined, { objectType: 'kalamdan' })).join()).toMatch(/not paintable/);
+    expect(validateOrder(order([{ type: 'hasBorder' }], undefined, { objectType: 'samovar' as never })).join()).toMatch(/not paintable/);
   });
 });
 

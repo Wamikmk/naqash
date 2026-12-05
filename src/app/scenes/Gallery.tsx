@@ -7,7 +7,9 @@ import type { MotifNode, ObjectType, Piece, SceneNode } from '../../game/types';
 import { MOTIFS } from '../../motifs/registry';
 import { BORDERS } from '../../motifs/borders';
 import { makeMotif } from '../../engine/motifOps';
+import { useState } from 'preact/hooks';
 import { Thumb } from './Shelf';
+import { ShowcaseView } from './Showcase';
 
 export function galleryPiece(objectType: ObjectType, baseColor: string, nodes: SceneNode[], id = 'gallery'): Piece {
   return { id, objectType, mouldGrade: 1, baseColor, nodes, finish: { varnish: 0, polish: 0 }, createdAt: 0, updatedAt: 0 };
@@ -33,7 +35,12 @@ export function samples(): { title: string; piece: Piece }[] {
   const hazara = ['rose', 'iris', 'tulip', 'appleBlossom', 'rose', 'tulip', 'iris', 'appleBlossom'].map((m, i) =>
     makeMotif({ id: `hz${i}`, motifId: m, x: 0.5 + 0.27 * Math.sin((i * Math.PI) / 4), y: 0.5 - 0.27 * Math.cos((i * Math.PI) / 4), fill: ['rosePink', 'ultramarine', 'vermilion', 'white'][i % 4], scale: 1.05, rot: (i * Math.PI) / 4 }),
   );
+  // A pen case lid (Hamadan): an almond row between two vines, mirrored left to right.
+  const penVine = makeMotif({ id: 'pv', motifId: 'vine', x: 0.22, y: 0.5, fill: 'gold', scale: 0.9, rot: Math.PI / 2, sym: { fold: 1, mirror: true }, outline: 'none' });
+  const penBadam = makeMotif({ id: 'pb', motifId: 'badam', x: 0.38, y: 0.5, fill: 'white', scale: 0.85, rot: -Math.PI / 2, sym: { fold: 2, mirror: true }, outline: 'gold' });
+  const penRose = makeMotif({ id: 'pr', motifId: 'rose', x: 0.5, y: 0.5, fill: 'white', scale: 0.95, outline: 'gold' });
   return [
+    { title: 'Pen case lid (kalamdan)', piece: galleryPiece('kalamdan', 'vermilion', [{ kind: 'border', id: 'bd', patternId: 'leafChain', band: [0.045, 0.11], color: 'gold' }, penVine, penBadam, penRose]) },
     { title: 'Flower within flower (nested)', piece: galleryPiece('plate', 'lampBlack', [rose, inner]) },
     { title: 'Chinar ring, 6-fold + mirror', piece: galleryPiece('plate', 'vermilion', [{ kind: 'border', id: 'bd', patternId: 'leafChain', band: [0.039, 0.101], color: 'gold' }, ring, ringIn, hub]) },
     { title: 'Birds facing (flip)', piece: galleryPiece('boxLid', 'white', [tree, grass, birdL, birdR]) },
@@ -43,6 +50,7 @@ export function samples(): { title: string; piece: Piece }[] {
 }
 
 export function Gallery() {
+  const [turn, setTurn] = useState<Piece | null>(null);
   return (
     <section class="scene gallery" data-testid="gallery">
       <button class="back" onClick={() => go('workshop')}>Back</button>
@@ -82,11 +90,18 @@ export function Gallery() {
       <ul class="gal">
         {samples().map((s) => (
           <li key={s.title}>
-            <Thumb piece={s.piece} width={s.piece.objectType === 'boxLid' ? 300 : 230} />
+            <Thumb piece={s.piece} width={s.piece.objectType === 'kalamdan' ? 420 : s.piece.objectType === 'boxLid' ? 300 : 230} />
             <strong>{s.title}</strong>
+            <button onClick={() => setTurn({ ...s.piece, id: `gallery-3d-${s.title}`, finish: { varnish: 1, polish: 1 } })}>See in 3D</button>
           </li>
         ))}
       </ul>
+      {turn && (
+        <div data-testid="gallery-3d">
+          <h3>In 3D</h3>
+          <ShowcaseView piece={turn} reducedMotion={false} />
+        </div>
+      )}
     </section>
   );
 }

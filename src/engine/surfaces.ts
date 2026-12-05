@@ -19,7 +19,7 @@ export interface Surface {
   cornerRadius: number; // physical units, rect only
 }
 
-export type PaintableType = 'plate' | 'boxLid' | 'bauble' | 'vaseBand';
+export type PaintableType = 'plate' | 'boxLid' | 'bauble' | 'vaseBand' | 'kalamdan';
 
 export const SURFACES: Record<PaintableType, Surface> = {
   plate: {
@@ -64,12 +64,22 @@ export const SURFACES: Record<PaintableType, Surface> = {
     inset: 0.035,
     cornerRadius: 0.02,
   },
+  // The pen case (Hamadan chapter): the long lid of a kalamdan with well rounded ends. Painted on
+  // top in 3D; the sides take the base coat. Kept out of the free picker until its chapter.
+  kalamdan: {
+    id: 'kalamdan',
+    label: 'Pen case',
+    aspect: 3.2,
+    shape: 'rect',
+    folds: [1, 2],
+    defaultSym: { fold: 1, mirror: true },
+    inset: 0.04,
+    cornerRadius: 0.3,
+  },
 };
 
 export function surfaceFor(t: ObjectType): Surface {
-  if (t in SURFACES) return SURFACES[t as PaintableType];
-  // The kalamdan arrives later (Hamadan unlock); until then it paints like a plate.
-  return SURFACES.plate;
+  return SURFACES[t as PaintableType] ?? SURFACES.plate;
 }
 
 export function toPhys(s: Surface, x: number, y: number): [number, number] {

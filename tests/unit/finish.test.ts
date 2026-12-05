@@ -180,11 +180,13 @@ describe('finished look', () => {
 });
 
 describe('new surfaces (M3)', () => {
-  it('bauble paints as a disc, vase band as a wide panel; kalamdan still falls back', () => {
+  it('bauble paints as a disc, vase band as a wide panel, kalamdan as a long lid', () => {
     expect(surfaceFor('bauble')).toMatchObject({ shape: 'circle', aspect: 1 });
     expect(surfaceFor('vaseBand')).toMatchObject({ shape: 'rect', folds: [1, 2] });
     expect(surfaceFor('vaseBand').aspect).toBeGreaterThan(2);
-    expect(surfaceFor('kalamdan')).toBe(SURFACES.plate);
+    expect(surfaceFor('kalamdan')).toBe(SURFACES.kalamdan);
+    expect(surfaceFor('kalamdan')).toMatchObject({ shape: 'rect', folds: [1, 2], label: 'Pen case' });
+    expect(surfaceFor('kalamdan').aspect).toBeGreaterThan(surfaceFor('vaseBand').aspect);
   });
 });
 
