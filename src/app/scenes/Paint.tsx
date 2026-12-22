@@ -212,6 +212,14 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   const work = restoreFor(findOrder(initial.orderId));
   const [ghostOn, setGhostOn] = useState(true);
   const [color, setColor] = useState(initial.baseColor === 'gold' ? 'white' : 'gold');
+  // Motifs keep a colour of their own, apart from the brush: each starts in its natural colour,
+  // unless the player has not got it yet or it would vanish into the base coat.
+  const naturalFill = (id: string) => {
+    const f = motifDef(id)?.defaultFill;
+    const base = piece.current.baseColor;
+    return f && f !== base && profile.unlocked.pigments.includes(f) ? f : base === 'gold' ? 'white' : 'gold';
+  };
+  const [stampColor, setStampColor] = useState(() => naturalFill(motifId));
   const [size, setSize] = useState<number>(BRUSH_SIZES[1].width);
   const [sym, setSym] = useState<Symmetry>(surface.defaultSym);
   const [guides, setGuides] = useState(true);
@@ -283,7 +291,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
   // A plain effect runs a frame later, so a quick tap after picking a motif used the old one.
   useLayoutEffect(() => view.current?.setTool(viewTool), [viewTool]);
   useLayoutEffect(() => view.current?.setBrush({ color, width: size }), [color, size]);
-  useLayoutEffect(() => view.current?.setStamp({ motifId, fill: color, outline: 'none', scale: 1 }), [motifId, color]);
+  useLayoutEffect(() => view.current?.setStamp({ motifId, fill: stampColor, outline: 'none', scale: 1 }), [motifId, stampColor]);
   useLayoutEffect(() => view.current?.setSymmetry(sym), [sym]);
   useLayoutEffect(() => view.current?.setGhost(work && ghostOn ? work.nodes : null), [ghostOn]);
   useLayoutEffect(() => view.current?.setGuides(guides), [guides]);
@@ -400,10 +408,10 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
                 data-motif={m.id}
                 onClick={() => {
                   setMotifId(m.id);
-                  if (profile.unlocked.pigments.includes(m.defaultFill)) setColor(m.defaultFill);
+                  setStampColor(naturalFill(m.id));
                 }}
               >
-                <MotifIcon id={m.id} fill={profile.unlocked.pigments.includes(m.defaultFill) ? m.defaultFill : color} />
+                <MotifIcon id={m.id} fill={profile.unlocked.pigments.includes(m.defaultFill) ? m.defaultFill : stampColor} />
               </button>
             ))}
           </div>
@@ -413,9 +421,9 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
           <p class="sub hint">{selectedNode ? selectedHint(selectedNode.motifId, !!selectedNode.parentId) : stampHint(motifId)}</p>
           <Swatches
             ids={pigments.map((p) => p.id)}
-            value={selectedNode ? selectedNode.fill : color}
+            value={selectedNode ? selectedNode.fill : stampColor}
             onPick={(c) => {
-              setColor(c);
+              setStampColor(c);
               if (selectedNode) edit((d) => updateMotif(d, selectedNode.id, { fill: c }));
             }}
             label="Motif colour"
@@ -432,7 +440,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
               <button class={selectedNode.flip ? 'chip on' : 'chip'} aria-pressed={!!selectedNode.flip} onClick={() => edit((d) => updateMotif(d, selectedNode.id, { flip: !selectedNode.flip }))}>
                 Flip
               </button>
-              <button class="chip" onClick={() => edit((d) => placeInside(d, selectedNode.id, motifId, color))}>
+              <button class="chip" onClick={() => edit((d) => placeInside(d, selectedNode.id, motifId, stampColor))}>
                 Put {motifDef(motifId)?.name.toLowerCase()} inside
               </button>
               {selectedNode.parentId && (

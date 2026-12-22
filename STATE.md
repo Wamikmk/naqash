@@ -1,6 +1,6 @@
 # Naqash STATE
 
-Updated: 2026-12-05 UTC | Commit: main after the module build (m6-map, m6-notebook, m7-modes, m8-juice, m9-daily-restore, m10-polish, each fast-forwarded in turn) | Source: Dec 5 module work in the re-naqash channel
+Updated: 2026-12-22 UTC | Commit: branch bench-plate (on top of bloom-and-sound, on top of fine-ground) | Source: Dec 22 play and feel work in the re-naqash channel
 
 ## Mission
 Naqash is a browser game (static site, phone and desktop) about Kashmiri papier-mache. Players restore a Srinagar workshop: they make objects from waste paper (Sakhtsazi), paint them in real Kashmiri motifs (Naqashi), varnish and polish them, and fill orders from patrons along the old routes from Hamadan to Paris. Built for kids about 8 to 12 and for adults in the same game, via Shagird and Ustad modes. Full design: SPEC.md. Story design: STORY.md.
@@ -10,6 +10,12 @@ Out of scope: painting on 3D meshes, accounts or cloud saves, multiplayer, monet
 Live on Cloudflare: https://naqash.bayesian-soul.workers.dev (Worker `naqash`, Workers Builds). A push to main deploys production; every other branch gets a preview at https://<branch>-naqash.bayesian-soul.workers.dev. Since Dec 5 every change ships this way: own branch, tests and build, preview check, then fast-forward main and check the live site. Netlify (naqash-game) is no longer the live target but is NOT fully retired: netlify.toml, the README's Netlify lines, the Stack line below and the `cf-test` branch are still to clean up.
 
 M0, M1, M2 and M4 are done. M6 to M10 were built on Dec 5 (plan in PLAN.md), one branch per slice. M3 and M5 wait only on the playtest. The M3 playtest gate (real kid and adult) is still OPEN, so the order board and every system built on it stay dark launched: open the game with `#orders` to see them, `#orders-off` to hide them again. Turning them on for everyone is one line in `ordersOn()` in src/app/runtime.ts, after the playtest.
+
+Dec 22 play and feel. The human asked for improvements to the game. The live build was played as a new player and held against the craft-game blueprint; three gaps were picked (finished pieces looked sparse, painting was silent, a new player met menus and seven body steps before any paint). Three stacked branches:
+- `fine-ground`: ground work. A new Ground tab: sweep the bare space and fine scrolls open behind the flowers (src/engine/ground.ts, src/motifs/ground.ts). Save v7.
+- `bloom-and-sound`: a placed motif opens copy after copy; the brush whispers while it moves; ground work plays soft notes. Sound, haptics and the settings panel now show for everyone (they were behind `#orders`).
+- `bench-plate`: the first screen. A plate on the bench opens rings of flowers when tapped (src/game/practice.ts, src/app/BenchPlate.tsx) and can be kept as a real piece; the piece in progress and the newest shelf pieces show on the first screen; coins show only with `#orders`, where they can be spent.
+- Not checked: a real phone (touch feel, speed of a wide sweep, how it sounds), the 3D turntable with ground work.
 
 Dec 5 module build. What is live for everyone, and what only shows with `#orders`:
 - Live for everyone: Grandpa's notebook button and screen (pages, hints, motifs on the bench, facts seen), the Shagird break nudge after 30 minutes of play, honouring the device's reduced-motion setting, install as an app (manifest, icons, offline service worker), the iPhone and iPad "Add to Home Screen" hint, the credits page ("About the craft and credits"), and the share card on saved pictures.
@@ -123,6 +129,10 @@ Module status (checked against the code on Dec 5):
 - 2026-12-05 Shagird break nudge after 30 minutes of visible play, once a session: "Even varnish needs to rest. Go and look at the sky, then come back with fresh eyes."
 - 2026-12-05 Sounds are synthesised with Web Audio in code (no audio files, no copyright risk). Offline play uses a small hand-written service worker emitted by vite.config.ts (no new dependency).
 
+- 2026-12-22 Ground work is a StrokeNode with tool 'ground': only the sweep is saved, the scrolls sit on a fixed seeded scatter per object and show where a sweep (or a symmetry copy) passed. Always drawn under borders, motifs and lines; each motif clears a thin edge of base coat round itself. Borders keep their band clear. It does not count for coverage or symmetry in grading. Never change the seed, the spacing or the order of the scatter: saved pieces would change. SETTLED once shipped.
+- 2026-12-22 Sound, haptics and settings leave the `#orders` dark launch. Reason: a craft game is felt as much as seen, and the sounds were built and tested on Dec 5. This changes the Dec 5 choice to park item 6. PROVISIONAL until the human says yes to putting it live.
+- 2026-12-22 The bench plate skips Sakhtsazi for that one plate (body 0.97), so the first touch is painting. "Start a new piece from paper" keeps the full chain. PROVISIONAL until the human has played it.
+
 ## Gotchas
 [Append-only, dated.]
 - 2026-12-02 The gh CLI token in cloud chat sessions is invalid, so an agent cannot create GitHub repos. Instead: the human creates the empty repo; the agent attaches it with add_repo (push access) and pushes.
@@ -160,6 +170,8 @@ Module status (checked against the code on Dec 5):
 - 2026-12-05 In the remote browser, press keys one call at a time; a batch of key presses and clicks ran against stale refs and pressed Back.
 - 2026-12-05 The auto permission check denied a force push of a rebased branch. Instead: add a new commit on top, so main still fast-forwards.
 
+- 2026-12-22 Canvases have no name in the accessibility tree unless their host has role img and a label; the agent's browser can only press what is in that tree.
+
 ## Open questions
 - Final game title: Naqash or Gul-Andar-Gul or other.
 - Who reviews motif authenticity and the story's names and terms (a Kashmiri artisan or viewer) and when. The motif gallery (#gallery) is now ready to show them; story review before M5 closes (the 3 provisional letters and Grandpa's lines need it too).
@@ -167,6 +179,7 @@ Module status (checked against the code on Dec 5):
 - Story: Grandpa and Haleema as illustrated portraits, or only hands, objects and handwriting (decide in M6). Player name on the ending card: typed name or "Shagird" option.
 - Who are the M3 playtesters (one kid about 10, one adult). Gate is open now.
 - Who are the 3 outside playtesters for M10, and when.
+- Dec 22 drafts to read: "A plate is waiting on the bench. Tap it.", the Ground tab line, "Bare space left? Fill the ground with fine scrolls". Is there a proper Kashmiri word for this ground work? English until the reviewer gives one.
 - Content review of the Dec 5 module drafts (tips, facts, restore letters, daily visitors, room lines, credits).
 - Should the Ustad mode get a hand-drawn gold outline in the Finish scene (bonus in grading)? Decide in M5 or M7.
 - Should varnish and polish be skippable after the first few pieces (like Sakhtsazi after mastery)? Decide after the playtest.
