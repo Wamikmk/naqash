@@ -33,7 +33,8 @@ export interface Symmetry {
 export interface StrokeNode {
   kind: 'stroke';
   id: string;
-  tool: 'fine' | 'vine';
+  // 'ground' (v7): a sweep of ground work; its scrolls grow from the points (engine/ground.ts).
+  tool: 'fine' | 'vine' | 'ground';
   points: [number, number, number][]; // x, y, pressure (0..1)
   width: number; // physical units (fraction of surface height) at full pressure
   color: PigmentId;

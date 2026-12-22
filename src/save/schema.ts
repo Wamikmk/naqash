@@ -4,7 +4,7 @@
 
 import type { ObjectType } from '../game/types';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type Mode = 'shagird' | 'ustad';
 
@@ -105,6 +105,9 @@ export const migrations: Record<number, Migration> = {
     const settings = (o.settings ?? {}) as Record<string, unknown>;
     return { ...o, settings: { ...settings, haptics: typeof settings.haptics === 'boolean' ? settings.haptics : true } };
   },
+  // v6 -> v7: strokes gain the tool 'ground' (ground work). Old pieces stay valid as they are; the
+  // bump stops an older build from opening a piece it would draw wrongly.
+  6: (o) => o,
 };
 
 export function migrate(raw: unknown, table: Record<number, Migration> = migrations, target = SAVE_VERSION): Profile {

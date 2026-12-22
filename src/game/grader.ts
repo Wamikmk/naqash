@@ -116,6 +116,8 @@ export function coverageOf(piece: Piece, rows = COVER_ROWS): number {
       const rad = MOTIF_R * n.scale * MOTIF_FILL;
       for (const [u, v] of visibleCopies(s, n)) mark(u, v, u, v, rad);
     } else if (n.kind === 'stroke') {
+      // Ground work is what sits between the flowers: it does not make a piece crowded.
+      if (n.tool === 'ground') continue;
       markStroke(s, n, mark);
     } else {
       const [a, b] = n.band;
@@ -146,12 +148,12 @@ function markStroke(s: Surface, n: StrokeNode, mark: (u0: number, v0: number, u1
   }
 }
 
-// Fold of the design: share of motifs and strokes (borders are symmetric by nature) whose
+// Fold of the design: share of motifs and strokes (borders are symmetric by nature, ground work is a scatter) whose
 // symmetry turns at least minFold times. A child shares its parent's sym, so it counts the same.
 export const SYMMETRY_SHARE = 0.6;
 
 function symmetryShare(nodes: readonly SceneNode[], minFold: number): { share: number; count: number } {
-  const parts = nodes.filter((n) => n.kind !== 'border') as (MotifNode | StrokeNode)[];
+  const parts = nodes.filter((n) => n.kind !== 'border' && !(n.kind === 'stroke' && n.tool === 'ground')) as (MotifNode | StrokeNode)[];
   if (parts.length === 0) return { share: 0, count: 0 };
   const ok = parts.filter((n) => (n.sym?.fold ?? 1) >= minFold).length;
   return { share: ok / parts.length, count: parts.length };

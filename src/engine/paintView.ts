@@ -13,13 +13,16 @@
 // base in one drawImage instead of re-rasterising the whole stroke.
 //
 // Tools: 'fine' and 'vine' paint strokes; 'stamp' places, selects, moves, scales and turns motifs;
+// 'ground' sweeps ground work: scrolls open under the finger, behind everything already painted;
 // 'none' ignores the pointer (border and base coat tabs).
 
-import type { MotifNode, Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
+import type { BorderNode, MotifNode, PigmentId, Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
 import { pinchTransform } from './pinch';
 import { pigmentCss } from '../content/pigments';
 import { DEFAULT_STABILIZER, finalizeStroke, quantize, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
-import { drawGhost, drawGuides, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
+import { drawBody, drawDesign, drawGhost, drawGroundWork, drawGuides, drawMouldTexture, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
+import { groundPlan, GROUND_WIDTH, GroundSweep, sprigsFor, underBorder } from './ground';
+import { drawSprig } from '../motifs/ground';
 import { contains, surfaceFor, toPhys, tracePaintArea, type Surface } from './surfaces';
 import { newId } from '../game/types';
 import { VineGrower, vineLeaves } from './vine';
@@ -39,7 +42,7 @@ import {
   transformTree,
 } from './motifOps';
 
-export type ToolId = 'fine' | 'vine' | 'stamp' | 'none';
+export type ToolId = 'fine' | 'vine' | 'ground' | 'stamp' | 'none';
 
 export interface BrushSettings {
   color: string;
@@ -57,6 +60,20 @@ export const HANDLE_DIST = 1.1; // handle sits this many local units from the mo
 const HANDLE_ANGLE = Math.PI / 4; // ... at 45 degrees below right of "turned 0"
 const HANDLE_HIT = 0.06; // physical radius you can grab the handle within
 const DRAG_START = 0.006; // physical movement before a press counts as a drag
+
+const SPRIG_GROW_MS = 320; // a scroll opens over this long
+
+// A sweep of ground work in progress. While it lasts the layers hold: base = body and ground,
+// guide = scrolls still opening, live = everything painted on top of the ground.
+interface Ground {
+  sweep: GroundSweep;
+  stab: Stabilizer;
+  opening: Map<number, number>; // sprig index -> when it started to open
+  before: Map<number, PigmentId>; // ground already there
+  borders: BorderNode[];
+  color: PigmentId;
+  lifted: boolean; // finger up and saved; the last scrolls are still opening
+}
 
 interface Drag {
   kind: 'move' | 'handle' | 'pinch';
@@ -82,6 +99,8 @@ export class PaintView {
   // Stamp tool edits: a pure op over the committed doc, so History records one step per gesture.
   onDocEdit: (fn: (d: Doc) => Doc) => void = () => {};
   onSelect: (id: string | null) => void = () => {};
+  // Ground work: how many scrolls just started to open (for sound).
+  onGrow: (count: number) => void = () => {};
 
   private piece: Piece | null = null;
   private surface: Surface = surfaceFor('plate');
@@ -104,12 +123,15 @@ export class PaintView {
   private raf = 0;
   private ro: ResizeObserver;
 
+  private ground: Ground | null = null;
+  private groundRaf = 0;
+
   private selected: string | null = null;
   private selCopy = 0; // which symmetry copy of the selected motif the player is handling
   private drag: Drag | null = null;
   private dropIds: Set<string> | null = null; // subtree just dropped; base holds everything else
 
-  constructor(private host: HTMLElement) {
+  constructor(private host: HTMLElement, private calm = false) {
     host.classList.add('paint-host');
     this.base = this.layer('base');
     this.guide = this.layer('guide');
@@ -126,6 +148,7 @@ export class PaintView {
   destroy() {
     this.ro.disconnect();
     cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.groundRaf);
     this.tip.removeEventListener('pointerdown', this.down);
     this.tip.removeEventListener('pointermove', this.move);
     this.tip.removeEventListener('pointerup', this.up);
@@ -136,6 +159,11 @@ export class PaintView {
   setPiece(next: Piece) {
     const prev = this.piece;
     this.piece = next;
+    if (this.ground) {
+      // Our own sweep was just saved: let the last scrolls finish opening, then redraw.
+      if (this.ground.lifted && this.justCommitted) return void (this.justCommitted = null);
+      this.endGround();
+    }
     if (this.selected && !findMotif(next, this.selected)) this.select(null);
     const sameObject = prev?.objectType === next.objectType;
     if (!sameObject) {
@@ -163,6 +191,7 @@ export class PaintView {
 
   setTool(t: ToolId) {
     if (t === this.tool) return;
+    this.endGround();
     this.tool = t;
     if (t !== 'stamp') this.select(null);
     this.tip.style.cursor = t === 'stamp' ? 'pointer' : t === 'none' ? 'default' : 'crosshair';
@@ -170,16 +199,19 @@ export class PaintView {
   }
 
   setSymmetry(sym: Symmetry) {
+    this.endGround();
     this.sym = sym;
     this.drawGuideLayer();
   }
 
   setGhost(nodes: readonly SceneNode[] | null) {
+    this.endGround();
     this.ghost = nodes;
     this.drawGuideLayer();
   }
 
   setGuides(on: boolean) {
+    this.endGround();
     this.showGuides = on;
     this.drawGuideLayer();
   }
@@ -222,6 +254,7 @@ export class PaintView {
   private resize() {
     // The observer can fire while the scene is being torn down (width 0): nothing to draw then.
     if (!this.host.isConnected || this.host.clientWidth < 8) return;
+    this.endGround();
     const w = Math.floor(this.host.clientWidth);
     const h = Math.max(1, Math.round(w / this.surface.aspect));
     const dpr = Math.min(window.devicePixelRatio || 1, 2); // cap: 3x screens cost 2.25x pixels for little gain
@@ -301,11 +334,13 @@ export class PaintView {
   private down = (e: PointerEvent) => {
     if (this.pointerId !== -1 && this.drag && !this.drag.second && e.pointerType === 'touch') return this.pinchDown(e);
     if (this.pointerId !== -1 || !this.piece || this.tool === 'none' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    this.endGround();
     this.rect = this.tip.getBoundingClientRect();
     const [x, y] = this.toSurface(e);
     if (this.tool === 'stamp') return this.stampDown(e, x, y);
     if (!contains(this.surface, x, y)) return;
     e.preventDefault();
+    if (this.tool === 'ground') return this.groundDown(e, x, y);
     this.pointerId = e.pointerId;
     this.tip.setPointerCapture(e.pointerId);
     this.stab = new Stabilizer(this.surface, { ...this.stabOpts, realPressure: e.pointerType === 'pen' });
@@ -328,6 +363,7 @@ export class PaintView {
     if (this.drag?.second && (e.pointerId === this.drag.second.id || e.pointerId === this.pointerId)) return this.pinchMove(e);
     if (e.pointerId !== this.pointerId) return;
     if (this.drag) return this.stampMove(e);
+    if (this.ground) return this.groundMove(e);
     if (!this.stab) return;
     // Coalesced events: phones batch several touch samples per frame; use all of them.
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
@@ -375,6 +411,7 @@ export class PaintView {
     if (this.drag?.second && (e.pointerId === this.drag.second.id || e.pointerId === this.pointerId)) return this.stampUp();
     if (e.pointerId !== this.pointerId) return;
     if (this.drag) return this.stampUp();
+    if (this.ground) return this.groundUp(e);
     if (!this.stab) return;
     const [x, y] = this.toSurface(e);
     this.stab.end(x, y);
@@ -410,6 +447,10 @@ export class PaintView {
 
   private cancel = (e: PointerEvent) => {
     if (e.pointerId !== this.pointerId && e.pointerId !== this.drag?.second?.id) return;
+    if (this.ground) {
+      this.pointerId = -1;
+      return this.endGround();
+    }
     if (this.drag) {
       this.drag = null;
       this.pointerId = -1;
@@ -438,6 +479,116 @@ export class PaintView {
     const ctx = c.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
+  }
+
+  // ---- Ground work -----------------------------------------------------------------------------
+
+  private groundDown(e: PointerEvent, x: number, y: number) {
+    const piece = this.piece!;
+    this.pointerId = e.pointerId;
+    this.tip.setPointerCapture(e.pointerId);
+    const stab = new Stabilizer(this.surface, { smoothing: 0.3, minDist: 0.008, realPressure: false });
+    stab.push(x, y, 1, e.timeStamp);
+    this.ground = {
+      sweep: new GroundSweep(this.surface, this.sym, GROUND_WIDTH),
+      stab,
+      opening: new Map(),
+      before: groundPlan(this.surface, piece.nodes),
+      borders: piece.nodes.filter((n): n is BorderNode => n.kind === 'border'),
+      color: this.brush.color,
+      lifted: false,
+    };
+    // Split the picture so new scrolls can open between the body and the flowers.
+    const { w, h, dpr } = this.view;
+    const base = this.base.getContext('2d')!;
+    base.setTransform(dpr, 0, 0, dpr, 0, 0);
+    base.clearRect(0, 0, w, h);
+    drawBody(base, this.surface, piece.baseColor, w, h);
+    drawMouldTexture(base, this.surface, piece, w, h);
+    this.clipped(base, () => drawGroundWork(base, this.surface, piece, this.view));
+    this.clearLayer(this.live);
+    const live = this.live.getContext('2d')!;
+    this.clipped(live, () => drawDesign(live, this.surface, piece, this.view, true));
+    this.groundFeed();
+    this.groundRaf = requestAnimationFrame(this.groundFrame);
+  }
+
+  private groundFeed() {
+    const g = this.ground!;
+    const all = sprigsFor(this.surface);
+    const now = performance.now();
+    const fresh = g.sweep.feed(g.stab.points).filter((i) => g.before.get(i) !== g.color && !underBorder(this.surface, g.borders, all[i]));
+    // Scrolls open from the finger outward: a small stagger makes a tap bloom instead of blink.
+    fresh.forEach((i, k) => g.opening.set(i, now + Math.min(260, k * 9)));
+    if (fresh.length) this.onGrow(fresh.length);
+  }
+
+  private groundMove(e: PointerEvent) {
+    const g = this.ground!;
+    if (g.lifted) return;
+    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    let added = false;
+    for (const ev of events.length ? events : [e]) {
+      const [x, y] = this.toSurface(ev);
+      added = g.stab.push(x, y, 1, ev.timeStamp) || added;
+    }
+    if (!added) return;
+    this.groundFeed();
+    if (!this.groundRaf) this.groundRaf = requestAnimationFrame(this.groundFrame);
+  }
+
+  private groundFrame = () => {
+    this.groundRaf = 0;
+    const g = this.ground;
+    if (!g || !this.piece) return;
+    const now = performance.now();
+    const all = sprigsFor(this.surface);
+    const base = this.piece.baseColor;
+    const settled: number[] = [];
+    this.clearLayer(this.guide);
+    const mid = this.guide.getContext('2d')!;
+    this.clipped(mid, () => {
+      for (const [i, born] of g.opening) {
+        const t = this.calm ? 1 : (now - born) / SPRIG_GROW_MS;
+        if (t >= 1) settled.push(i);
+        else if (t > 0) drawSprig(mid, all[i], g.color, base, this.view, easeOutBack(t));
+      }
+    });
+    if (settled.length) {
+      const ctx = this.base.getContext('2d')!;
+      this.clipped(ctx, () => settled.forEach((i) => drawSprig(ctx, all[i], g.color, base, this.view)));
+      settled.forEach((i) => g.opening.delete(i));
+    }
+    if (g.opening.size) this.groundRaf = requestAnimationFrame(this.groundFrame);
+    else if (g.lifted) this.endGround();
+  };
+
+  private groundUp(e: PointerEvent) {
+    const g = this.ground!;
+    this.pointerId = -1;
+    const [x, y] = this.toSurface(e);
+    g.stab.end(x, y);
+    this.groundFeed();
+    g.lifted = true;
+    const node: StrokeNode = { kind: 'stroke', id: newId('s'), tool: 'ground', points: finalizeStroke(this.surface, g.stab.points), width: GROUND_WIDTH, color: g.color };
+    if (this.sym.fold > 1 || this.sym.mirror) node.sym = { ...this.sym };
+    // A sweep that found no bare ground is not worth an undo step.
+    if (![...g.sweep.hit].some((i) => g.before.get(i) !== g.color && !underBorder(this.surface, g.borders, sprigsFor(this.surface)[i]))) return this.endGround();
+    this.justCommitted = node.id;
+    this.onCommit(node);
+    if (this.ground && !this.groundRaf) this.groundRaf = requestAnimationFrame(this.groundFrame);
+  }
+
+  // Put the layers back: the whole picture on base, guides on top, live clear.
+  private endGround() {
+    if (!this.ground) return;
+    cancelAnimationFrame(this.groundRaf);
+    this.groundRaf = 0;
+    this.ground = null;
+    this.justCommitted = null;
+    this.redraw();
+    this.clearLayer(this.live);
+    this.drawGuideLayer();
   }
 
   // ---- Stamp tool ------------------------------------------------------------------------------
@@ -676,4 +827,11 @@ export class PaintView {
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
+}
+
+// Opens quickly, goes a touch past full size, then settles.
+export function easeOutBack(t: number): number {
+  const c = 1.4;
+  const x = Math.min(1, Math.max(0, t)) - 1;
+  return 1 + (c + 1) * x * x * x + c * x * x;
 }

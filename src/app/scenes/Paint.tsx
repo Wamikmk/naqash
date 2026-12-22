@@ -15,6 +15,7 @@ import { PaintView, type ToolId } from '../../engine/paintView';
 import { History } from '../../engine/history';
 import { addNode, clearNodes, docOf, removeNode, replaceNode, setBase, withDoc, type Doc } from '../../engine/graph';
 import { BRUSH_SIZES } from '../../engine/brush';
+import { isGround } from '../../engine/ground';
 import { MOTIFS, motifDef, motifShape } from '../../motifs/registry';
 import { BORDERS } from '../../motifs/borders';
 import { drawLayers } from '../../motifs/draw';
@@ -187,7 +188,7 @@ function Picker({ profile, onStart }: { profile: Profile; onStart: (p: Piece) =>
   );
 }
 
-type EditorTab = 'brush' | 'stamp' | 'border' | 'base';
+type EditorTab = 'brush' | 'stamp' | 'ground' | 'border' | 'base';
 
 function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; initial: Piece; firstTab: EditorTab; onDiscard: () => void }) {
   const surface = surfaceFor(initial.objectType);
@@ -231,7 +232,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
 
   // Created in a layout effect so it exists before the settings effects below run.
   useLayoutEffect(() => {
-    const v = new PaintView(host.current!);
+    const v = new PaintView(host.current!, reducedMotion(profile));
     view.current = v;
     v.setPiece(piece.current);
     v.onCommit = (n: StrokeNode) => {
@@ -274,7 +275,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
     };
   }, []);
 
-  const viewTool: ToolId = tab === 'brush' ? brushKind : tab === 'stamp' ? 'stamp' : 'none';
+  const viewTool: ToolId = tab === 'brush' ? brushKind : tab === 'stamp' ? 'stamp' : tab === 'ground' ? 'ground' : 'none';
   // Layout effects: the view must have the new tool and settings before the next pointer event.
   // A plain effect runs a frame later, so a quick tap after picking a motif used the old one.
   useLayoutEffect(() => view.current?.setTool(viewTool), [viewTool]);
@@ -310,6 +311,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
     if (strokes > 0) setConfirmBlank(false);
   }, [strokes]);
   const selectedNode = selected ? findMotif(piece.current, selected) : undefined;
+  const grounds = piece.current.nodes.filter(isGround);
   const borders = piece.current.nodes.filter((n): n is BorderNode => n.kind === 'border');
   const band = nextBand(surface, borders);
   const symRow = (
@@ -353,7 +355,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
       )}
 
       <div class="tabs" role="tablist">
-        {(['brush', 'stamp', 'border', 'base'] as const).map((t) => (
+        {(['brush', 'stamp', 'ground', 'border', 'base'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} class={tab === t ? 'tab on' : 'tab'} onClick={() => setTab(t)}>
             {TAB_LABEL[t]}
           </button>
@@ -436,7 +438,24 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
               <button class="chip" onClick={() => edit((d) => removeTree(d, selectedNode.id))}>Delete</button>
             </div>
           )}
+          {strokes > 0 && grounds.length === 0 && (
+            <p class="center-text">
+              <button class="link" onClick={() => setTab('ground')} data-testid="to-ground">Bare space left? Fill the ground with fine scrolls</button>
+            </p>
+          )}
           {symRow}
+        </>
+      )}
+
+      {tab === 'ground' && (
+        <>
+          <p class="sub hint">Sweep your finger over the bare ground. Fine scrolls open behind your flowers.</p>
+          <Swatches ids={pigments.map((p) => p.id)} value={color} onPick={setColor} label="Ground work colour" />
+          {color === piece.current.baseColor && <p class="sub hint">This is the base coat's own colour, so it will hide. Pick another.</p>}
+          {symRow}
+          {grounds.length > 0 && (
+            <button class="link" onClick={() => edit((d) => ({ ...d, nodes: d.nodes.filter((n) => !isGround(n)) }))}>Clear the ground</button>
+          )}
         </>
       )}
 
@@ -515,7 +534,7 @@ function Swatches({ ids, value, onPick, label }: { ids: string[]; value: string;
   );
 }
 
-const TAB_LABEL = { brush: 'Brush', stamp: 'Motifs', border: 'Border', base: 'Base coat' } as const;
+const TAB_LABEL = { brush: 'Brush', stamp: 'Motifs', ground: 'Ground', border: 'Border', base: 'Base' } as const;
 
 function stampHint(motifId: string) {
   const m = motifDef(motifId);

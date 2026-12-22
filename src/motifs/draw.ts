@@ -95,6 +95,28 @@ export function drawMotif(ctx: CanvasRenderingContext2D, n: MotifNode, view: Dra
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
 }
 
+// A thin edge of base coat round a motif's silhouette, painted before the motif, so it stands clear
+// of the ground work behind it.
+const CLEAR_LOCAL = 0.2; // full stroke width: half of it shows outside the silhouette
+export function drawMotifClearing(ctx: CanvasRenderingContext2D, n: MotifNode, colourAt: (x: number, y: number) => string, view: DrawView) {
+  const layers = motifShape(n.motifId);
+  const local = motifLocal(n, view);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const m of symmetryMatrices(n.sym)) {
+    const t = compose(copyToPixels(m, view), local);
+    ctx.setTransform(...t);
+    ctx.strokeStyle = ctx.fillStyle = colourAt(t[4] / view.dpr, t[5] / view.dpr);
+    layers.forEach((l, i) => {
+      if (!l.edge && l.mode !== 'stroke') return;
+      ctx.lineWidth = l.edge ? CLEAR_LOCAL : (l.width ?? 0.04) + CLEAR_LOCAL * 0.6;
+      fillOrStroke(ctx, l.d, 'stroke', `m:${n.motifId}:${i}`);
+      if (l.edge) fillOrStroke(ctx, l.d, 'fill', `m:${n.motifId}:${i}`);
+    });
+  }
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+}
+
 export function drawBorder(ctx: CanvasRenderingContext2D, s: Surface, n: BorderNode, view: DrawView) {
   const { k, layers } = borderTile(n.patternId);
   const { w, h, dpr } = view;

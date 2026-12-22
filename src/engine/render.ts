@@ -3,10 +3,13 @@
 // painting is the line that gets saved.
 
 import type { Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
-import { drawBorder, drawMotif, drawVineLeaves, GOLD_CSS } from '../motifs/draw';
+import { drawBorder, drawMotif, drawMotifClearing, drawVineLeaves, GOLD_CSS } from '../motifs/draw';
 import { pigmentCss } from '../content/pigments';
 import { drawOrder } from './graph';
 import { canvasTransform, guideAngles, symmetryMatrices } from './symmetry';
+import { groundPlan, sprigsFor } from './ground';
+import { drawSprig } from '../motifs/ground';
+import { mix } from '../motifs/colors';
 import { surfaceFor, traceOutline, tracePaintArea, type Surface } from './surfaces';
 import type { Pt } from './brush';
 
@@ -28,13 +31,35 @@ export function renderPiece(ctx: CanvasRenderingContext2D, piece: Piece, view: V
   ctx.save();
   tracePaintArea(ctx, s, w, h);
   ctx.clip();
-  for (const n of drawOrder(piece.nodes)) {
+  const ground = drawGroundWork(ctx, s, piece, view);
+  drawDesign(ctx, s, piece, view, ground);
+  ctx.restore();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// The ground work: under everything else the player painted. Returns true when there is any.
+export function drawGroundWork(ctx: CanvasRenderingContext2D, s: Surface, piece: Piece, view: View): boolean {
+  const plan = groundPlan(s, piece.nodes);
+  if (plan.size === 0) return false;
+  const all = sprigsFor(s);
+  for (const [i, color] of plan) drawSprig(ctx, all[i], color, piece.baseColor, view);
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  return true;
+}
+
+// Borders, motifs and lines, in draw order. Over ground work each motif first clears a thin edge
+// of base coat round itself, as a naqash leaves a breath of space round a flower.
+export function drawDesign(ctx: CanvasRenderingContext2D, s: Surface, piece: Piece, view: View, clearEdge: boolean) {
+  const order = drawOrder(piece.nodes);
+  if (clearEdge) {
+    const colourAt = (x: number, y: number) => bodyColour(piece.baseColor, view.w, view.h, x, y);
+    for (const n of order) if (n.kind === 'motif' && !n.parentId) drawMotifClearing(ctx, n, colourAt, view);
+  }
+  for (const n of order) {
     if (n.kind === 'stroke') drawStroke(ctx, n, view, s);
     else if (n.kind === 'motif') drawMotif(ctx, n, view);
     else drawBorder(ctx, s, n, view);
   }
-  ctx.restore();
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 // A restore puzzle's faded original (M9), drawn faintly over the guides: what to paint back.
@@ -72,6 +97,16 @@ export function drawBody(ctx: CanvasRenderingContext2D, s: Surface, base: string
   ctx.stroke();
   traceOutline(ctx, s, w, h, ctx.lineWidth / 2 + 1);
   ctx.stroke();
+}
+
+// The colour drawBody leaves at (x, y): the base coat with its sheen. Solves for where the point
+// falls on the two-circle gradient above (a few rounds of fixed-point iteration are plenty).
+export function bodyColour(base: string, w: number, h: number, x: number, y: number): string {
+  let t = 0;
+  for (let i = 0; i < 6; i++) t = Math.hypot(x - w * (0.35 + 0.15 * t), y - h * (0.3 + 0.2 * t)) / (h * 0.75);
+  t = Math.min(1, t);
+  const sheen = Math.round(255 * (1 - t)).toString(16).padStart(2, '0');
+  return mix(pigmentCss(base), `#${sheen}${sheen}${sheen}`, 0.1 + 0.04 * t);
 }
 
 // The body under the base coat (M4): a body made with a lower mouldGrade shows lumps and paper
@@ -140,6 +175,7 @@ export function forEachCopy(ctx: CanvasRenderingContext2D, sym: Symmetry | undef
 }
 
 export function drawStroke(ctx: CanvasRenderingContext2D, n: StrokeNode, view: View, s: Surface) {
+  if (n.tool === 'ground') return; // drawn first, by drawGroundWork
   ctx.strokeStyle = ctx.fillStyle = pigmentCss(n.color);
   forEachCopy(ctx, n.sym, view, () => drawStrokeRange(ctx, n.points, n.width, view, 0, n.points.length));
   if (n.tool === 'vine') drawVineLeaves(ctx, s, n, view);
