@@ -14,6 +14,7 @@
 //
 // Tools: 'fine' and 'vine' paint strokes; 'stamp' places, selects, moves, scales and turns motifs;
 // 'ground' sweeps ground work: scrolls open under the finger, behind everything already painted;
+// 'bloom' only reports taps (the plate on the bench, first screen);
 // 'none' ignores the pointer (border and base coat tabs).
 
 import type { BorderNode, MotifNode, PigmentId, Piece, SceneNode, StrokeNode, Symmetry } from '../game/types';
@@ -42,7 +43,7 @@ import {
   transformTree,
 } from './motifOps';
 
-export type ToolId = 'fine' | 'vine' | 'ground' | 'stamp' | 'none';
+export type ToolId = 'fine' | 'vine' | 'ground' | 'stamp' | 'bloom' | 'none';
 
 export interface BrushSettings {
   color: string;
@@ -103,6 +104,8 @@ export class PaintView {
   onSelect: (id: string | null) => void = () => {};
   // Ground work: how many scrolls just started to open (for sound).
   onGrow: (count: number) => void = () => {};
+  // Tool 'bloom': a tap on the face, in surface coords.
+  onTap: (x: number, y: number) => void = () => {};
   // A line is being drawn: called as points arrive (for the whisper of the brush).
   onPaint: () => void = () => {};
 
@@ -192,7 +195,7 @@ export class PaintView {
     // Over ground work a motif also clears an edge round itself, so the piece is drawn afresh.
     const ground = next.nodes.some(isGround);
     if (ground) this.dropIds = null;
-    if (appended && last.kind === 'motif' && !last.parentId && this.tool === 'stamp' && !this.calm) return this.startBloom(last);
+    if (appended && last.kind === 'motif' && (!last.parentId || this.tool === 'bloom') && (this.tool === 'stamp' || this.tool === 'bloom') && !this.calm) return this.startBloom(last);
     if (appended && last.kind === 'motif' && !last.parentId && !ground) return this.drawCommittedMotif(last);
     if (this.dropIds && prev!.baseColor === next.baseColor && this.drawDropped(next)) return;
     this.dropIds = null;
@@ -207,7 +210,7 @@ export class PaintView {
     this.endGround();
     this.tool = t;
     if (t !== 'stamp') this.select(null);
-    this.tip.style.cursor = t === 'stamp' ? 'pointer' : t === 'none' ? 'default' : 'crosshair';
+    this.tip.style.cursor = t === 'stamp' || t === 'bloom' ? 'pointer' : t === 'none' ? 'default' : 'crosshair';
     this.drawOverlay();
   }
 
@@ -355,6 +358,7 @@ export class PaintView {
     if (this.tool === 'stamp') return this.stampDown(e, x, y);
     if (!contains(this.surface, x, y)) return;
     e.preventDefault();
+    if (this.tool === 'bloom') return this.onTap(x, y);
     if (this.tool === 'ground') return this.groundDown(e, x, y);
     this.pointerId = e.pointerId;
     this.tip.setPointerCapture(e.pointerId);

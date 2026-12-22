@@ -303,7 +303,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
                 <a href={fact.source.url} target="_blank" rel="noopener noreferrer">{fact.source.name}</a>
               </div>
             )}
-            <p class="sub center-text">On the shelf. +{FINISH_COINS} coins</p>
+            <p class="sub center-text">It is on your shelf now.{ordersOn(profile) ? ` +${FINISH_COINS} coins` : ''}</p>
             {ordersOn(profile) && !isEmpty(gained) && (
               <p class="unlock-note center-text" data-testid="unlocked">New on the bench: {listText(unlockNames(gained))}</p>
             )}

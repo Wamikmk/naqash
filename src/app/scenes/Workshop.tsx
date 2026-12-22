@@ -7,6 +7,11 @@ import { Room } from './Room';
 import { NOTEBOOK } from '../../content/notebook';
 import { osPrefersReducedMotion } from '../../audio/sfx';
 import { InstallHint } from '../InstallHint';
+import { BenchPlate } from '../BenchPlate';
+import { ShelfStrip, Thumb } from './Shelf';
+import { useEffect, useState } from 'preact/hooks';
+import { surfaceFor } from '../../engine/surfaces';
+import type { Piece } from '../../game/types';
 
 type Toggle = 'sound' | 'haptics' | 'reducedMotion';
 const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
@@ -33,6 +38,29 @@ async function importBackup(file: File) {
   }
 }
 
+// The piece being painted, on the bench where the player left it.
+function DraftOnBench({ id }: { id: string }) {
+  const [piece, setPiece] = useState<Piece | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void repo.loadPiece(id).then((p) => alive && setPiece(p ?? null));
+    return () => void (alive = false);
+  }, [id]);
+  const wide = piece ? surfaceFor(piece.objectType).aspect > 1 : false;
+  return (
+    <div class="bench" data-testid="bench">
+      <div class="bench-top">
+        {piece && (
+          <button class="thumb-btn" onClick={() => go('paint')} aria-label="Continue your piece">
+            <Thumb piece={piece} width={wide ? 300 : 260} label="The piece you are painting" />
+          </button>
+        )}
+      </div>
+      <button class="primary wide" onClick={() => go('paint')} data-testid="continue">Continue your piece</button>
+    </div>
+  );
+}
+
 export function Workshop({ profile }: { profile: Profile }) {
   const mode = profile.settings.mode;
   return (
@@ -44,13 +72,14 @@ export function Workshop({ profile }: { profile: Profile }) {
 
       {ordersOn(profile) && <Room s={roomState(profile)} />}
 
-      <div class="stats">
-        <span>Coins: {profile.coins}</span>
-        <span>Pieces: {profile.shelf.length}</span>
-      </div>
+      {profile.draftId ? <DraftOnBench id={profile.draftId} /> : <BenchPlate profile={profile} />}
+
+      <ShelfStrip profile={profile} />
 
       <nav class="actions">
-        <button class="primary" onClick={() => go('paint')}>{profile.draftId ? 'Continue your piece' : 'Start a piece'}</button>
+        {!profile.draftId && (
+          <button onClick={() => go('paint')} data-testid="start">Start a new piece from paper</button>
+        )}
         {ordersOn(profile) && (
           <button onClick={() => go('orders')} data-testid="letters">
             Letters ({newLetters(profile)} new)
@@ -64,8 +93,10 @@ export function Workshop({ profile }: { profile: Profile }) {
         <button onClick={() => go('notebook')} data-testid="notebook">
           Grandpa’s notebook ({profile.codex.filter((id) => NOTEBOOK.some((p) => p.id === id)).length}/{NOTEBOOK.length})
         </button>
-        <button onClick={() => go('shelf')}>Workshop shelf</button>
       </nav>
+
+      {/* Coins only show where they can be spent: on postage, in the old order book. */}
+      {ordersOn(profile) && <p class="stats"><span>Coins: {profile.coins}</span></p>}
 
       <InstallHint profile={profile} />
 
