@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { defaultProfile, migrate, SAVE_VERSION } from '../../src/save/schema';
 import { pinchTransform } from '../../src/engine/pinch';
-import { configure, haptic, play, _reset } from '../../src/audio/sfx';
+import { configure, haptic, play, _reset, bloomNote } from '../../src/audio/sfx';
+import { bloomScale } from '../../src/engine/paintView';
 
 describe('save v6 (M8)', () => {
   it('adds haptics, on by default, and keeps every other setting', () => {
@@ -61,5 +62,27 @@ describe('sound and haptics switches (M8)', () => {
     configure({ sound: false, haptics: true });
     haptic(10);
     expect(vibrate).toHaveBeenCalledWith(10);
+  });
+});
+
+describe('bloom (a new motif opens copy after copy)', () => {
+  it('starts closed, opens past full size once, and settles at exactly full size', () => {
+    expect(bloomScale(0, 0)).toBeCloseTo(0);
+    expect(bloomScale(20, 2)).toBeCloseTo(0); // a later copy has not started yet
+    expect(bloomScale(5000, 11)).toBe(1);
+    const seen = Array.from({ length: 40 }, (_, i) => bloomScale(i * 10, 0));
+    expect(Math.max(...seen)).toBeGreaterThan(1);
+    expect(Math.max(...seen)).toBeLessThan(1.15);
+  });
+
+  it('ground work never plays the same note twice in a row and stays on the scale', () => {
+    let last = -1;
+    for (let i = 0; i < 300; i++) {
+      const n = bloomNote();
+      expect(n).toBeGreaterThanOrEqual(0);
+      expect(n).toBeLessThanOrEqual(5);
+      expect(n).not.toBe(last);
+      last = n;
+    }
   });
 });

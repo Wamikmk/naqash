@@ -235,8 +235,10 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
     const v = new PaintView(host.current!, reducedMotion(profile));
     view.current = v;
     v.setPiece(piece.current);
+    v.onPaint = () => play('brush');
+    v.onGrow = () => play('bloom');
     v.onCommit = (n: StrokeNode) => {
-      play('brush');
+      if (n.tool === 'ground') haptic(8);
       edit((d) => addNode(d, n));
     };
     v.onDocEdit = (fn) => {

@@ -48,10 +48,9 @@ export function reducedMotion(p: Profile): boolean {
   return p.settings.reducedMotion || osPrefersReducedMotion();
 }
 
-// Sounds and haptics follow the settings; both stay off until the playtest preview is on (M8).
+// Sounds and haptics follow the settings, for everyone (since Dec 22; dark launched with M8 before).
 function syncAudio(p: Profile | null) {
-  const on = ordersOn(p);
-  configure({ sound: on && !!p?.settings.sound, haptics: on && !!p?.settings.haptics });
+  configure({ sound: !!p?.settings.sound, haptics: !!p?.settings.haptics });
 }
 app.subscribe((s, prev) => {
   if (s.profile !== prev.profile) syncAudio(s.profile);

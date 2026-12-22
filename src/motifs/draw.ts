@@ -195,18 +195,19 @@ export function makeSprite(nodes: readonly MotifNode[], root: MotifNode, view: D
   return { canvas, r, root };
 }
 
-export function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, now: MotifNode, view: DrawView) {
+export function drawSprite(ctx: CanvasRenderingContext2D, sp: Sprite, now: MotifNode, view: DrawView, grow: (copy: number) => number = () => 1) {
   const { w, h, dpr } = view;
-  const f = now.scale / sp.root.scale;
   const a = now.rot - sp.root.rot;
-  const c = Math.cos(a) * f;
-  const s = Math.sin(a) * f;
-  // sprite pixel -> centred CSS px -> turned and scaled -> at the node's position
-  const local: Aff = [c / dpr, s / dpr, -s / dpr, c / dpr, now.x * w - (c - s) * sp.r, now.y * h - (s + c) * sp.r];
-  for (const m of symmetryMatrices(now.sym)) {
+  symmetryMatrices(now.sym).forEach((m, k) => {
+    const f = (now.scale / sp.root.scale) * grow(k);
+    if (f <= 0) return;
+    const c = Math.cos(a) * f;
+    const s = Math.sin(a) * f;
+    // sprite pixel -> centred CSS px -> turned and scaled -> at the node's position
+    const local: Aff = [c / dpr, s / dpr, -s / dpr, c / dpr, now.x * w - (c - s) * sp.r, now.y * h - (s + c) * sp.r];
     ctx.setTransform(...compose(copyToPixels(m, view), local));
     ctx.drawImage(sp.canvas, 0, 0);
-  }
+  });
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 

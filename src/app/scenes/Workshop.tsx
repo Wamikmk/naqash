@@ -84,31 +84,29 @@ export function Workshop({ profile }: { profile: Profile }) {
         ))}
       </fieldset>
 
-      {ordersOn(profile) && (
-        <details class="settings" data-testid="settings">
-          <summary>Settings</summary>
-          {([
-            ['sound', 'Sound'],
-            ['haptics', 'Little buzzes on the phone'],
-            ['reducedMotion', 'Less motion'],
-          ] as [Toggle, string][])
-            .filter(([k]) => k !== 'haptics' || canVibrate())
-            .map(([k, label]) => (
-              <label key={k} class="toggle">
-                <input
-                  type="checkbox"
-                  checked={profile.settings[k]}
-                  onChange={(e) => {
-                    const on = (e.currentTarget as HTMLInputElement).checked;
-                    updateProfile((p) => ({ ...p, settings: { ...p.settings, [k]: on } }));
-                  }}
-                />
-                {label}
-              </label>
-            ))}
-          {osPrefersReducedMotion() && <p class="sub">Your device asks for less motion, so the game keeps it calm either way.</p>}
-        </details>
-      )}
+      <details class="settings" data-testid="settings">
+        <summary>Settings</summary>
+        {([
+          ['sound', 'Sound'],
+          ['haptics', 'Little buzzes on the phone'],
+          ['reducedMotion', 'Less motion'],
+        ] as [Toggle, string][])
+          .filter(([k]) => k !== 'haptics' || canVibrate())
+          .map(([k, label]) => (
+            <label key={k} class="toggle">
+              <input
+                type="checkbox"
+                checked={profile.settings[k]}
+                onChange={(e) => {
+                  const on = (e.currentTarget as HTMLInputElement).checked;
+                  updateProfile((p) => ({ ...p, settings: { ...p.settings, [k]: on } }));
+                }}
+              />
+              {label}
+            </label>
+          ))}
+        {osPrefersReducedMotion() && <p class="sub">Your device asks for less motion, so the game keeps it calm either way.</p>}
+      </details>
 
       <details class="backup">
         <summary>Save and backup</summary>

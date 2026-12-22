@@ -2,7 +2,7 @@
 // nothing to license (SPEC 3.6: original or CC0). Quiet by design: soft paper, wet pulp, brush
 // whisper, light plucked strings. The context starts on the first tap (browsers require a gesture).
 
-export type Sfx = 'tear' | 'soak' | 'pound' | 'press' | 'saw' | 'smooth' | 'brush' | 'stamp' | 'gold' | 'varnish' | 'polish' | 'reveal' | 'coin' | 'page' | 'tap';
+export type Sfx = 'tear' | 'soak' | 'pound' | 'press' | 'saw' | 'smooth' | 'brush' | 'bloom' | 'stamp' | 'gold' | 'varnish' | 'polish' | 'reveal' | 'coin' | 'page' | 'tap';
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -12,7 +12,7 @@ let noise: AudioBuffer | null = null;
 const last = new Map<Sfx, number>();
 
 // Minimum gap between two plays of the same sound, so a fast drag is a whisper, not a buzz.
-const GAP_MS: Partial<Record<Sfx, number>> = { tear: 90, soak: 160, saw: 110, smooth: 140, brush: 120, varnish: 160, polish: 120, pound: 60, press: 120 };
+const GAP_MS: Partial<Record<Sfx, number>> = { tear: 90, soak: 160, saw: 110, smooth: 140, brush: 110, bloom: 85, varnish: 160, polish: 120, pound: 60, press: 120 };
 
 export function configure(opts: { sound: boolean; haptics: boolean }) {
   soundOn = opts.sound;
@@ -110,6 +110,15 @@ function thump(c: AudioContext, freq: number, gain: number, decay: number) {
 // A pentatonic scale on D (D E F# A B), a calm and familiar sound for the reveal phrase.
 const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33];
 
+// Ground work plays a wandering tune: small steps up and down the scale, never the same note twice.
+let note = 2;
+export function bloomNote(rnd = Math.random): number {
+  const step = rnd() < 0.72 ? 1 : 2;
+  const up = note <= 1 || (note < SCALE.length - 2 && rnd() < 0.5);
+  note = Math.max(0, Math.min(SCALE.length - 1, note + (up ? step : -step)));
+  return note;
+}
+
 export function play(s: Sfx) {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const gap = GAP_MS[s];
@@ -124,7 +133,9 @@ export function play(s: Sfx) {
     case 'press': return hiss(c, { type: 'lowpass', freq: 400, q: 2, gain: 0.16, attack: 0.02, decay: 0.25 });
     case 'saw': return hiss(c, { type: 'bandpass', freq: 1800, q: 3, gain: 0.2, attack: 0.02, decay: 0.12, sweep: 1200 });
     case 'smooth': return hiss(c, { type: 'bandpass', freq: 3000, q: 0.7, gain: 0.08, attack: 0.04, decay: 0.2 });
-    case 'brush': return hiss(c, { type: 'bandpass', freq: 5200, q: 0.8, gain: 0.05, attack: 0.03, decay: 0.18 });
+    // Every whisper is pitched a little differently, so a long line never sounds like a machine.
+    case 'brush': return hiss(c, { type: 'bandpass', freq: 4300 + Math.random() * 1700, q: 0.8, gain: 0.05, attack: 0.03, decay: 0.18 });
+    case 'bloom': return pluck(c, SCALE[bloomNote()] * 2, 0, 0.035, 0.7);
     case 'stamp': return pluck(c, SCALE[3], 0, 0.1, 0.5);
     case 'gold': [0, 1, 2, 3, 4].forEach((k) => pluck(c, SCALE[k] * 2, k * 0.06, 0.06, 0.9)); return;
     case 'varnish': return hiss(c, { type: 'lowpass', freq: 1200, gain: 0.06, attack: 0.05, decay: 0.25 });

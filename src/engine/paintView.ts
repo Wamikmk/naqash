@@ -61,6 +61,8 @@ const HANDLE_ANGLE = Math.PI / 4; // ... at 45 degrees below right of "turned 0"
 const HANDLE_HIT = 0.06; // physical radius you can grab the handle within
 const DRAG_START = 0.006; // physical movement before a press counts as a drag
 
+const BLOOM_MS = 360; // a new motif opens over this long...
+const BLOOM_STEP_MS = 26; // ... each symmetry copy a beat after the one before
 const SPRIG_GROW_MS = 320; // a scroll opens over this long
 
 // A sweep of ground work in progress. While it lasts the layers hold: base = body and ground,
@@ -101,6 +103,8 @@ export class PaintView {
   onSelect: (id: string | null) => void = () => {};
   // Ground work: how many scrolls just started to open (for sound).
   onGrow: (count: number) => void = () => {};
+  // A line is being drawn: called as points arrive (for the whisper of the brush).
+  onPaint: () => void = () => {};
 
   private piece: Piece | null = null;
   private surface: Surface = surfaceFor('plate');
@@ -123,6 +127,8 @@ export class PaintView {
   private raf = 0;
   private ro: ResizeObserver;
 
+  private bloom: { node: MotifNode; sprite: Sprite; born: number } | null = null;
+  private bloomRaf = 0;
   private ground: Ground | null = null;
   private groundRaf = 0;
 
@@ -149,6 +155,7 @@ export class PaintView {
     this.ro.disconnect();
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.groundRaf);
+    cancelAnimationFrame(this.bloomRaf);
     this.tip.removeEventListener('pointerdown', this.down);
     this.tip.removeEventListener('pointermove', this.move);
     this.tip.removeEventListener('pointerup', this.up);
@@ -157,6 +164,7 @@ export class PaintView {
   }
 
   setPiece(next: Piece) {
+    this.endBloom();
     const prev = this.piece;
     this.piece = next;
     if (this.ground) {
@@ -184,6 +192,7 @@ export class PaintView {
     // Over ground work a motif also clears an edge round itself, so the piece is drawn afresh.
     const ground = next.nodes.some(isGround);
     if (ground) this.dropIds = null;
+    if (appended && last.kind === 'motif' && !last.parentId && this.tool === 'stamp' && !this.calm) return this.startBloom(last);
     if (appended && last.kind === 'motif' && !last.parentId && !ground) return this.drawCommittedMotif(last);
     if (this.dropIds && prev!.baseColor === next.baseColor && this.drawDropped(next)) return;
     this.dropIds = null;
@@ -194,6 +203,7 @@ export class PaintView {
 
   setTool(t: ToolId) {
     if (t === this.tool) return;
+    this.endBloom();
     this.endGround();
     this.tool = t;
     if (t !== 'stamp') this.select(null);
@@ -257,6 +267,7 @@ export class PaintView {
   private resize() {
     // The observer can fire while the scene is being torn down (width 0): nothing to draw then.
     if (!this.host.isConnected || this.host.clientWidth < 8) return;
+    this.endBloom();
     this.endGround();
     const w = Math.floor(this.host.clientWidth);
     const h = Math.max(1, Math.round(w / this.surface.aspect));
@@ -337,6 +348,7 @@ export class PaintView {
   private down = (e: PointerEvent) => {
     if (this.pointerId !== -1 && this.drag && !this.drag.second && e.pointerType === 'touch') return this.pinchDown(e);
     if (this.pointerId !== -1 || !this.piece || this.tool === 'none' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    this.endBloom();
     this.endGround();
     this.rect = this.tip.getBoundingClientRect();
     const [x, y] = this.toSurface(e);
@@ -375,6 +387,7 @@ export class PaintView {
       const [x, y] = this.toSurface(ev);
       added = this.stab.push(x, y, ev.pressure, ev.timeStamp) || added;
     }
+    if (added) this.onPaint();
     if (added && !this.raf) this.raf = requestAnimationFrame(this.frame);
   };
 
@@ -482,6 +495,43 @@ export class PaintView {
     const ctx = c.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, c.width, c.height);
+  }
+
+  // ---- Bloom ------------------------------------------------------------------------------------
+  // A freshly placed motif opens like a flower, copy after copy round the piece, on the live layer.
+  // The base layer gets it when it is fully open, or at once when the player does something else.
+
+  private startBloom(node: MotifNode) {
+    this.bloom = { node, sprite: makeSprite([node], node, this.view), born: performance.now() };
+    this.drawOverlay();
+    this.bloomFrame();
+  }
+
+  private bloomFrame = () => {
+    const b = this.bloom;
+    if (!b) return;
+    const t = performance.now() - b.born;
+    const copies = symmetryMatrices(b.node.sym).length;
+    if (t >= BLOOM_MS + (copies - 1) * BLOOM_STEP_MS) return this.endBloom();
+    this.clearLayer(this.live);
+    const live = this.live.getContext('2d')!;
+    this.clipped(live, () => drawSprite(live, b.sprite, b.node, this.view, (k) => bloomScale(t, k)));
+    this.bloomRaf = requestAnimationFrame(this.bloomFrame);
+  };
+
+  private stopBloom() {
+    if (!this.bloom) return;
+    cancelAnimationFrame(this.bloomRaf);
+    this.bloom = null;
+    this.clearLayer(this.live);
+  }
+
+  private endBloom() {
+    const node = this.bloom?.node;
+    if (!node) return;
+    this.stopBloom();
+    if (this.piece?.nodes.some(isGround)) this.redraw();
+    else this.drawCommittedMotif(node);
   }
 
   // ---- Ground work -----------------------------------------------------------------------------
@@ -647,6 +697,7 @@ export class PaintView {
   // Lift the dragged subtree off the base layer; it is drawn on the live layer while it moves.
   private liftDrag(d: Drag) {
     d.moved = true;
+    this.stopBloom(); // the redraw below leaves the lifted motif off the base layer anyway
     const tree = descendants(d.doc0, d.id);
     tree.add(d.id);
     this.redraw({ ...this.piece!, nodes: this.piece!.nodes.filter((n) => !tree.has(n.id)) });
@@ -837,4 +888,9 @@ export function easeOutBack(t: number): number {
   const c = 1.4;
   const x = Math.min(1, Math.max(0, t)) - 1;
   return 1 + (c + 1) * x * x * x + c * x * x;
+}
+
+// Size of symmetry copy k, t ms after a motif was placed: each copy opens a beat after the last.
+export function bloomScale(t: number, k: number): number {
+  return easeOutBack((t - k * BLOOM_STEP_MS) / BLOOM_MS);
 }
