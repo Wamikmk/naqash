@@ -21,7 +21,7 @@ import { pinchTransform } from './pinch';
 import { pigmentCss } from '../content/pigments';
 import { DEFAULT_STABILIZER, finalizeStroke, quantize, Stabilizer, TAPER_OUT, taperOut, type StabilizerOptions } from './brush';
 import { drawBody, drawDesign, drawGhost, drawGroundWork, drawGuides, drawMouldTexture, drawStroke, drawStrokeRange, forEachCopy, renderPiece, type View } from './render';
-import { groundPlan, GROUND_WIDTH, GroundSweep, sprigsFor, underBorder } from './ground';
+import { groundPlan, GROUND_WIDTH, GroundSweep, isGround, sprigsFor, underBorder } from './ground';
 import { drawSprig } from '../motifs/ground';
 import { contains, surfaceFor, toPhys, tracePaintArea, type Surface } from './surfaces';
 import { newId } from '../game/types';
@@ -181,7 +181,10 @@ export class PaintView {
     this.justCommitted = null;
     if (appended && last.id === blitted) return; // already on base from the live layer
     if (appended && last.kind === 'stroke') return this.drawCommitted(last);
-    if (appended && last.kind === 'motif' && !last.parentId) return this.drawCommittedMotif(last);
+    // Over ground work a motif also clears an edge round itself, so the piece is drawn afresh.
+    const ground = next.nodes.some(isGround);
+    if (ground) this.dropIds = null;
+    if (appended && last.kind === 'motif' && !last.parentId && !ground) return this.drawCommittedMotif(last);
     if (this.dropIds && prev!.baseColor === next.baseColor && this.drawDropped(next)) return;
     this.dropIds = null;
     this.redraw();
