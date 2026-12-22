@@ -191,7 +191,7 @@ export class PaintView {
     const blitted = this.justCommitted;
     this.justCommitted = null;
     if (appended && last.id === blitted) return; // already on base from the live layer
-    if (appended && last.kind === 'stroke') return this.drawCommitted(last);
+    if (appended && last.kind === 'stroke' && !isGround(last)) return this.drawCommitted(last);
     // Over ground work a motif also clears an edge round itself, so the piece is drawn afresh.
     const ground = next.nodes.some(isGround);
     if (ground) this.dropIds = null;
