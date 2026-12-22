@@ -226,7 +226,7 @@ function Bench({ profile, initial }: { profile: Profile; initial: Piece }) {
         })}
       </ol>
 
-      {step !== 'reveal' && <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="finish-canvas" />}
+      {step !== 'reveal' && <div ref={host} class={`canvas-host ${surface.shape}`} role="img" aria-label="Your piece on the finishing bench" data-testid="finish-canvas" />}
 
       {step === 'gold' && (
         <>

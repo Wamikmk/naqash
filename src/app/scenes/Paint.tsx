@@ -54,7 +54,8 @@ export function Paint({ profile }: { profile: Profile }) {
   if (draft === undefined) return <section class="scene"><p>Opening your piece...</p></section>;
   if (draft === null) return <Picker profile={profile} onStart={(p) => { setBegun(true); setDraft(p); }} />;
   // A draft left at the base coat screen (no paint yet) reopens on the Base coat tab, where the player left it.
-  const firstTab = begun || draft.nodes.length > 0 ? 'brush' : 'base';
+  // One that already has flowers opens on Motifs, to go on with them.
+  const firstTab = !begun && draft.nodes.some((n) => n.kind === 'motif') ? 'stamp' : begun || draft.nodes.length > 0 ? 'brush' : 'base';
   return <Editor profile={profile} initial={draft} firstTab={firstTab} onDiscard={() => setDraft(null)} />;
 }
 
@@ -349,7 +350,7 @@ function Editor({ profile, initial, firstTab, onDiscard }: { profile: Profile; i
         </details>
       )}
 
-      <div ref={host} class={`canvas-host ${surface.shape}`} data-testid="paint-canvas" />
+      <div ref={host} class={`canvas-host ${surface.shape}`} role="img" aria-label={`${surface.label}, ready to paint on`} data-testid="paint-canvas" />
       {work && (
         <button class="link" onClick={() => setGhostOn(!ghostOn)} data-testid="ghost-toggle">
           {ghostOn ? 'Hide the old lines' : 'Show the old lines'}
