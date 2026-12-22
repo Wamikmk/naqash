@@ -171,6 +171,7 @@ Module status (checked against the code on Dec 5):
 - 2026-12-05 The auto permission check denied a force push of a rebased branch. Instead: add a new commit on top, so main still fast-forwards.
 
 - 2026-12-22 Canvases have no name in the accessibility tree unless their host has role img and a label; the agent's browser can only press what is in that tree.
+- 2026-12-22 The same commit pushed to a branch and to main seconds apart got only the branch's preview build; production stayed on the old version while the check named "Workers Builds: naqash" read success. Instead: push the branch, wait for its build, then push main; and tell the two apart by the check's link (/production/builds/ is live, /previews/<branch>/ is not). Always open the live site too.
 
 ## Open questions
 - Final game title: Naqash or Gul-Andar-Gul or other.
